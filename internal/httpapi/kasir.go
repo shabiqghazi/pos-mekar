@@ -393,8 +393,13 @@ const saleListCols = `SELECT s.id, s.number, s.created_at, s.total, s.payment_me
 
 func (s *Server) kasirSales(w http.ResponseWriter, r *http.Request) {
 	sess := sessionOf(r)
-	if r.URL.Query().Get("scope") == "mine" {
-		s.kasirMySales(w, r)
+	switch r.URL.Query().Get("scope") {
+	case "mine":
+		s.kasirSalesPaged(w, r, true)
+		return
+	case "all":
+		// Riwayat kasir (docs/02-system/12 §5): semua kasir; filter ?cashier=mine = hanya pengguna sesi.
+		s.kasirSalesPaged(w, r, r.URL.Query().Get("cashier") == "mine")
 		return
 	}
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
@@ -508,14 +513,31 @@ func (s *Server) ownSale(r *http.Request, id int64) bool {
 	return uid == sessionOf(r).UserID
 }
 
-// kasirMySales: riwayat transaksi milik sendiri, periode bebas, 50 baris per halaman.
-// user_id dari browser diabaikan (selalu pengguna sesi).
-func (s *Server) kasirMySales(w http.ResponseWriter, r *http.Request) {
-	sess := sessionOf(r)
+// dateWhere: klausa periode untuk kolom col (YYYY-MM-DD). ?all_dates=1 (dipakai saat
+// kasir mencari nomor/nama) melewati periode.
+func dateWhere(r *http.Request, col string) (string, []any) {
+	if r.URL.Query().Get("all_dates") == "1" {
+		return "", nil
+	}
 	from, to := dateRange(r)
+	return "date(" + col + ") BETWEEN ? AND ?", []any{from, to}
+}
+
+// kasirSalesPaged: riwayat transaksi, periode bebas, 50 baris per halaman.
+// onlyMine: hanya milik pengguna sesi (user_id dari browser selalu diabaikan).
+// Cetak ulang struk boleh untuk transaksi kasir mana pun; ini hanya daftar.
+func (s *Server) kasirSalesPaged(w http.ResponseWriter, r *http.Request, onlyMine bool) {
+	sess := sessionOf(r)
 	q := r.URL.Query()
-	where := []string{"s.user_id = ?", "date(s.created_at) BETWEEN ? AND ?"}
-	args := []any{sess.UserID, from, to}
+	where, args := []string{"1=1"}, []any{}
+	if onlyMine {
+		where = append(where, "s.user_id = ?")
+		args = append(args, sess.UserID)
+	}
+	if c, a := dateWhere(r, "s.created_at"); c != "" {
+		where = append(where, c)
+		args = append(args, a...)
+	}
 	if m := q.Get("method"); m != "" {
 		where = append(where, "s.payment_method = ?")
 		args = append(args, m)
@@ -755,21 +777,31 @@ func (s *Server) settleDebts(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 201, map[string]any{"payment": res, "receipt": rc})
 }
 
-// debtPaymentList: daftar pelunasan untuk cetak ulang. Tidak terikat shift
-// (pelunasan lama dan dari kasir lain tetap bisa dicetak ulang).
+// debtPaymentList: riwayat pelunasan untuk cetak ulang, dipaginasi 50 baris/halaman.
+// Tidak terikat shift: pelunasan lama dan dari kasir lain tetap bisa dicetak ulang.
+// Filter: from/to (default hari ini), all_dates=1, cashier=mine, method, q (nomor/nama).
 func (s *Server) debtPaymentList(w http.ResponseWriter, r *http.Request) {
-	q := strings.TrimSpace(r.URL.Query().Get("q"))
-	where, args := "", []any{}
-	if q != "" {
-		where = " WHERE p.number LIKE ? OR lower(p.customer_name) LIKE ?"
-		args = append(args, "%"+q+"%", "%"+strings.ToLower(q)+"%")
+	sess := sessionOf(r)
+	qs := r.URL.Query()
+	where, args := []string{"1=1"}, []any{}
+	if c, a := dateWhere(r, "p.created_at"); c != "" {
+		where = append(where, c)
+		args = append(args, a...)
 	}
-	items, err := queryMaps(r.Context(), s.DB, `SELECT p.id, p.number, p.created_at, p.customer_name, p.method, p.total FROM debt_payments p`+where+` ORDER BY p.id DESC LIMIT 50`, args...)
-	if err != nil {
-		fail(w, err)
-		return
+	if qs.Get("cashier") == "mine" {
+		where = append(where, "p.user_id = ?")
+		args = append(args, sess.UserID)
 	}
-	writeJSON(w, 200, items)
+	if m := qs.Get("method"); m != "" {
+		where = append(where, "p.method = ?")
+		args = append(args, m)
+	}
+	if t := strings.TrimSpace(qs.Get("q")); t != "" {
+		where = append(where, "(p.number LIKE ? OR lower(p.customer_name) LIKE ?)")
+		args = append(args, "%"+t+"%", "%"+strings.ToLower(t)+"%")
+	}
+	s.listPaged(w, r, `SELECT p.id, p.number, p.created_at, p.customer_name, p.method, p.total, u.full_name AS cashier, st.code AS station
+		FROM debt_payments p JOIN users u ON u.id = p.user_id JOIN stations st ON st.id = p.station_id WHERE `+strings.Join(where, " AND ")+` ORDER BY p.created_at DESC, p.id DESC`, args...)
 }
 
 func (s *Server) debtPaymentReceipt(w http.ResponseWriter, r *http.Request) {

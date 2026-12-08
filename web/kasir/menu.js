@@ -56,32 +56,40 @@ function HistoryDialog({ dlgId }) {
   const todayIso = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   const [from, setFrom] = useState(todayIso);
   const [to, setTo] = useState(todayIso);
+  const [who, setWho] = useState('all'); // all = semua kasir, mine = hanya saya
+  const [method, setMethod] = useState('');
   const [pg, setPg] = useState(1);
   const [tot, setTot] = useState(0);
   const [rows, setRows] = useState(null);
   const [sel, setSel] = useState(0);
   const [err, setErr] = useState('');
   const tb = useRef();
+  const debt = tab === 'debt';
+  const searching = q.trim() !== '';
+  const pages = Math.max(1, Math.ceil(tot / 50));
   useEffect(() => {
+    let live = true;
     const t = setTimeout(async () => {
       try {
-        if (tab === 'mine') {
-          const r = await api.get(`/kasir/sales?scope=mine&from=${from}&to=${to}&page=${pg}&q=${encodeURIComponent(q.trim())}`);
-          setRows(r.items); setTot(r.total);
-        } else setRows(await api.get((tab === 'debt' ? '/kasir/debt-payments' : '/kasir/sales') + (q.trim() ? '?q=' + encodeURIComponent(q.trim()) : '')));
-        setSel(0);
-      } catch (e) { setErr(e.message); }
-    }, q ? 250 : 0);
-    return () => clearTimeout(t);
-  }, [q, tab, from, to, pg]);
-  useEffect(() => { setPg(1); }, [q, from, to, tab]);
+        // Saat mengetik nomor/nama, pencarian meliputi semua tanggal.
+        const p = new URLSearchParams({ page: pg, q: q.trim(), cashier: who === 'mine' ? 'mine' : '', method });
+        if (searching) p.set('all_dates', '1'); else { p.set('from', from); p.set('to', to); }
+        if (!debt) p.set('scope', 'all');
+        const r = await api.get((debt ? '/kasir/debt-payments?' : '/kasir/sales?') + p.toString());
+        if (!live) return;
+        setRows(r.items); setTot(r.total); setSel(0); setErr('');
+      } catch (e) { if (live) setErr(e.message); }
+    }, searching ? 250 : 0);
+    return () => { live = false; clearTimeout(t); };
+  }, [q, tab, from, to, pg, who, method]);
+  useEffect(() => { setPg(1); }, [q, from, to, tab, who, method]);
   useEffect(() => { const r = tb.current && tb.current.querySelector('tr.sel'); if (r) r.scrollIntoView({ block: 'nearest' }); }, [sel, rows]);
   const cur = () => rows && rows[sel];
   const reprint = async () => {
     const s = cur();
     if (!s || !can('pos.reprint')) return;
     try {
-      const rc = await api.get(tab === 'debt' ? `/kasir/debt-payments/${s.id}/receipt?reprint=1` : `/kasir/sales/${s.id}/receipt?reprint=1${tab === 'mine' ? '&scope=mine' : ''}`);
+      const rc = await api.get(debt ? `/kasir/debt-payments/${s.id}/receipt?reprint=1` : `/kasir/sales/${s.id}/receipt?reprint=1`);
       if (await printReceipt(rc)) showLast('ok', 'Struk ' + s.number + ' dicetak ulang', null, 4000);
     } catch (e) { setErr(e.message); }
   };
@@ -92,29 +100,33 @@ function HistoryDialog({ dlgId }) {
     if (e.key === 'Enter') { reprint(); return true; }
     return false;
   };
-  const today = new Date().toISOString().slice(0, 10);
-  return html`<${Dialog} title="Riwayat Transaksi" width=${880} onClose=${() => closeDialog(dlgId)} onKey=${onKey} class="overlay"
-    actions=${html`${tab !== 'debt' && can('pos.return') && html`<${Button} id="hret" onClick=${() => go('return')}>Retur / tukar<//>`}
-      ${tab !== 'debt' && can('pos.void') && html`<${Button} id="hvoid" onClick=${() => go('void')}>Batalkan<//>`}
+  const switchTab = (t) => { setTab(t); setRows(null); setMethod(''); };
+  const today = todayIso;
+  const colspan = 6;
+  return html`<${Dialog} title="Riwayat Struk" width=${920} onClose=${() => closeDialog(dlgId)} onKey=${onKey} class="overlay"
+    actions=${html`${!debt && can('pos.return') && html`<${Button} id="hret" onClick=${() => go('return')}>Retur / tukar<//>`}
+      ${!debt && can('pos.void') && html`<${Button} id="hvoid" onClick=${() => go('void')}>Batalkan<//>`}
       <${Button} variant="primary" id="hprint" icon="i-print" disabled=${!can('pos.reprint')} onClick=${reprint}>CETAK ULANG <kbd>Enter</kbd><//>`}>
-    <div class="flex gap-2"><button type="button" id="htab-sales" class=${'btn rounded ' + (tab === 'sales' ? 'btn-primary' : '')} onClick=${() => { setTab('sales'); setRows(null); }}>Penjualan</button>
-      <button type="button" id="htab-mine" class=${'btn rounded ' + (tab === 'mine' ? 'btn-primary' : '')} onClick=${() => { setTab('mine'); setRows(null); }}>Transaksi saya</button>
-      <button type="button" id="htab-debt" class=${'btn rounded ' + (tab === 'debt' ? 'btn-primary' : '')} onClick=${() => { setTab('debt'); setRows(null); }}>Pelunasan utang</button></div>
-    ${tab === 'mine' && html`<div class="flex flex-wrap items-center gap-2 text-sm">Dari <input type="date" name="hfrom" class="input h-ctl-sm w-auto" value=${from} max=${to} onInput=${(e) => e.target.value && setFrom(e.target.value)} />
-      sampai <input type="date" name="hto" class="input h-ctl-sm w-auto" value=${to} min=${from} onInput=${(e) => e.target.value && setTo(e.target.value)} />
-      <span class="ml-auto text-ink-3">${tot} transaksi · halaman ${pg} dari ${Math.max(1, Math.ceil(tot / 50))}</span>
+    <div class="flex gap-2"><button type="button" id="htab-sales" class=${'btn rounded ' + (!debt ? 'btn-primary' : '')} onClick=${() => switchTab('sales')}>Struk penjualan</button>
+      <button type="button" id="htab-debt" class=${'btn rounded ' + (debt ? 'btn-primary' : '')} onClick=${() => switchTab('debt')}>Struk pelunasan utang</button></div>
+    <div class="flex flex-wrap items-center gap-2 text-sm">Dari <input type="date" name="hfrom" class="input h-ctl-sm w-auto" value=${from} max=${to} disabled=${searching} onInput=${(e) => e.target.value && setFrom(e.target.value)} />
+      sampai <input type="date" name="hto" class="input h-ctl-sm w-auto" value=${to} min=${from} disabled=${searching} onInput=${(e) => e.target.value && setTo(e.target.value)} />
+      <select name="hwho" class="input h-ctl-sm w-auto" value=${who} onChange=${(e) => setWho(e.target.value)} aria-label="Kasir"><option value="all">Semua kasir</option><option value="mine">Hanya saya</option></select>
+      <select name="hmethod" class="input h-ctl-sm w-auto" value=${method} onChange=${(e) => setMethod(e.target.value)} aria-label="Cara bayar"><option value="">Semua cara bayar</option><option value="cash">Tunai</option><option value="qris">QRIS</option><option value="transfer">Transfer</option>${!debt && html`<option value="debt">Utang</option>`}</select>
+      <span class="ml-auto text-ink-3">${tot} struk · halaman ${pg} dari ${pages}</span>
       <button type="button" class="btn btn-sm" id="hprev" disabled=${pg <= 1} onClick=${() => setPg(pg - 1)}>◀</button>
-      <button type="button" class="btn btn-sm" id="hnext" disabled=${pg >= Math.ceil(tot / 50)} onClick=${() => setPg(pg + 1)}>▶</button></div>`}
-    <input name="q" class="input input-lg" placeholder=${tab === 'debt' ? 'Ketik nomor pelunasan atau nama pengutang' : 'Ketik atau scan nomor struk'} autocomplete="off" data-noenter="1" value=${q} onInput=${(e) => setQ(e.target.value)} />
-    ${tab === 'debt' ? html`<div class="max-h-[52vh] overflow-auto rounded border border-line"><table class="tbl"><thead class="sticky top-0 bg-canvas"><tr><th>Waktu</th><th>Nomor</th><th>Pengutang</th><th>Cara bayar</th><th class="num">Total</th></tr></thead>
-      <tbody id="hrows" ref=${tb}>${rows == null ? html`<tr><td colspan="5"><${Spinner} /></td></tr>` : rows.length ? rows.map((s, i) => html`<tr key=${s.id} data-i=${i}
+      <button type="button" class="btn btn-sm" id="hnext" disabled=${pg >= pages} onClick=${() => setPg(pg + 1)}>▶</button></div>
+    <input name="q" class="input input-lg" placeholder=${debt ? 'Ketik nomor pelunasan atau nama pengutang' : 'Ketik atau scan nomor struk, nama member atau pengutang'} autocomplete="off" data-noenter="1" value=${q} onInput=${(e) => setQ(e.target.value)} />
+    ${searching && html`<div class="text-sm text-ink-3">Pencarian meliputi semua tanggal. Kosongkan kolom cari untuk kembali memakai tanggal di atas.</div>`}
+    ${debt ? html`<div class="max-h-[52vh] overflow-auto rounded border border-line"><table class="tbl"><thead class="sticky top-0 bg-canvas"><tr><th>Waktu</th><th>Nomor</th><th>Pengutang</th><th>Cara bayar</th><th>Kasir</th><th class="num">Total</th></tr></thead>
+      <tbody id="hrows" ref=${tb}>${rows == null ? html`<tr><td colspan=${colspan}><${Spinner} /></td></tr>` : rows.length ? rows.map((s, i) => html`<tr key=${s.id} data-i=${i}
         class=${'cursor-pointer ' + (i === sel ? 'sel bg-select' : 'hover:bg-canvas')} onClick=${() => setSel(i)} onDblClick=${reprint}>
-        <td>${dateShort(s.created_at)} ${clock(s.created_at)}</td><td>${s.number}</td><td>${s.customer_name}</td><td>${s.method === 'cash' ? 'Tunai' : s.method === 'qris' ? 'QRIS' : 'Transfer'}</td><td class="num">${rupiah(s.total)}</td></tr>`) : html`<tr><td colspan="5" class="text-ink-3">Belum ada pelunasan.</td></tr>`}</tbody></table></div>` : html`
-    <div class="max-h-[52vh] overflow-auto rounded border border-line"><table class="tbl"><thead class="sticky top-0 bg-canvas"><tr><th>Jam</th><th>Struk</th><th>Cara bayar</th><th class="num">Total</th><th>Status</th></tr></thead>
-      <tbody id="hrows" ref=${tb}>${rows == null ? html`<tr><td colspan="5"><${Spinner} /></td></tr>` : rows.length ? rows.map((s, i) => html`<tr key=${s.id} data-i=${i}
+        <td>${dateShort(s.created_at)} ${clock(s.created_at)}</td><td>${s.number}</td><td>${s.customer_name}</td><td>${s.method === 'cash' ? 'Tunai' : s.method === 'qris' ? 'QRIS' : 'Transfer'}</td><td>${s.cashier} · ${s.station}</td><td class="num">${rupiah(s.total)}</td></tr>`) : html`<tr><td colspan=${colspan} class="text-ink-3">Tidak ada pelunasan yang cocok.</td></tr>`}</tbody></table></div>` : html`
+    <div class="max-h-[52vh] overflow-auto rounded border border-line"><table class="tbl"><thead class="sticky top-0 bg-canvas"><tr><th>Jam</th><th>Struk</th><th>Cara bayar</th><th>Kasir</th><th class="num">Total</th><th>Status</th></tr></thead>
+      <tbody id="hrows" ref=${tb}>${rows == null ? html`<tr><td colspan=${colspan}><${Spinner} /></td></tr>` : rows.length ? rows.map((s, i) => html`<tr key=${s.id} data-i=${i}
         class=${'cursor-pointer ' + (i === sel ? 'sel bg-select' : 'hover:bg-canvas')} onClick=${() => setSel(i)} onDblClick=${reprint}>
-        <td>${s.created_at.slice(0, 10) === today ? clock(s.created_at) : dateShort(s.created_at) + ' ' + clock(s.created_at)}</td><td>${s.number}</td><td>${payLabel(s)}</td>
-        <td class="num">${rupiah(s.total)}</td><td>${statusBadges(s)}</td></tr>`) : html`<tr><td colspan="5" class="text-ink-3">Belum ada transaksi.</td></tr>`}</tbody></table></div>`}
+        <td>${s.created_at.slice(0, 10) === today ? clock(s.created_at) : dateShort(s.created_at) + ' ' + clock(s.created_at)}</td><td>${s.number}</td><td>${payLabel(s)}</td><td>${s.cashier} · ${s.station}</td>
+        <td class="num">${rupiah(s.total)}</td><td>${statusBadges(s)}</td></tr>`) : html`<tr><td colspan=${colspan} class="text-ink-3">Tidak ada transaksi yang cocok.</td></tr>`}</tbody></table></div>`}
     <${Err} msg=${err} /><//>`;
 }
 

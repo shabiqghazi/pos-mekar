@@ -21,7 +21,7 @@ komputer server toko, dan kasir cukup membuka browser ke alamat server. Berjalan
 1. Unduh `posmekar.exe` dari halaman [Releases](https://github.com/shabiqghazi/pos-mekar/releases).
 2. Salin ke folder tetap, misalnya `C:\POSMekar\`, lalu jalankan.
 3. Izinkan akses jaringan di Windows Firewall saat diminta.
-4. Buka admin di `http://localhost:8080/admin/`, masuk dengan **admin / admin**, dan segera ganti
+4. Buka admin di `http://localhost/admin/` (jika port 80 dipakai program lain, POS Mekar memakai 8080: `http://localhost:8080/admin/`; alamat sebenarnya tampil di jendela status), masuk dengan **admin / admin**, dan segera ganti
    kata sandi.
 5. Isi nama toko dan logo di Pengaturan, buat akun kasir, lalu atur meja kasir.
 
@@ -34,7 +34,7 @@ Data tersimpan di `C:\POSMekar\data\`. Jangan hapus folder itu kecuali ingin men
    jendela dan hanya mendengarkan di komputer itu sendiri.
 3. Pasang driver printer thermal USB seperti printer Windows biasa, lalu pilih namanya di
    admin > Meja kasir.
-4. Buka `http://<IP-server>:8080/kasir/` di Chrome, pilih meja kasir, lalu masuk.
+4. Buka `http://<nama-komputer-server>/kasir/` di Chrome (alamat nama dan alamat IP tampil di jendela status server; tambahkan `:8080` bila server memakai 8080), pilih meja kasir, lalu masuk.
 
 Menambah kasir cukup dengan langkah ini. Tidak perlu mengubah pengaturan lain.
 

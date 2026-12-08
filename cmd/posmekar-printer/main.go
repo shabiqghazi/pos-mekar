@@ -123,7 +123,15 @@ func (h *helper) allowed(origin string) bool {
 		return true
 	}
 	ip := net.ParseIP(host)
-	return ip != nil && (ip.IsLoopback() || ip.IsPrivate())
+	if ip != nil {
+		return ip.IsLoopback() || ip.IsPrivate()
+	}
+	// Nama komputer satu kata (http://posmekar) dan *.local. Tanpa resolve DNS;
+	// situs internet selalu punya titik di host-nya (selain .local) sehingga ditolak.
+	if host != "" && !strings.Contains(host, ".") {
+		return true
+	}
+	return strings.HasSuffix(host, ".local") && strings.Count(host, ".") == 1
 }
 
 func (h *helper) cors(next http.HandlerFunc) http.HandlerFunc {

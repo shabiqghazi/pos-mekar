@@ -43,6 +43,7 @@ type App struct {
 	lastTime   time.Time
 	lastErr    string
 	extraNote  string // status salinan ke folder kedua
+	portNote   string // alasan memakai 8080 bila port 80 dipakai program lain
 }
 
 // BackupEvery adalah jarak backup otomatis.
@@ -67,11 +68,13 @@ func Start(cfg Config, web fs.FS) (*App, error) {
 	a := &App{cfg: cfg, DB: conn, Errc: make(chan error, 1)}
 	api := &httpapi.Server{DB: conn, Version: cfg.Version, Backup: a.Backup, BackupStatus: a.BackupStatus, Imports: importer.NewStore()}
 
-	ln, err := net.Listen("tcp", fmt.Sprintf(":%d", cfg.Port))
+	ln, note, err := listen(cfg.Port)
 	if err != nil {
 		conn.Close()
-		return nil, fmt.Errorf("port %d sudah dipakai (apakah POS Mekar sudah berjalan?): %w", cfg.Port, err)
+		return nil, fmt.Errorf("port sudah dipakai (apakah POS Mekar sudah berjalan?): %w", err)
 	}
+	a.cfg.Port = ln.Addr().(*net.TCPAddr).Port
+	a.portNote = note
 	a.http = &http.Server{Handler: api.Handler(web), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		if err := a.http.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
@@ -80,7 +83,10 @@ func Start(cfg Config, web fs.FS) (*App, error) {
 	}()
 	go a.cleanupLoop()
 	go a.backupLoop()
-	log.Printf("POS Mekar %s berjalan di port %d, data: %s", cfg.Version, cfg.Port, cfg.DataDir)
+	log.Printf("POS Mekar %s berjalan di port %d, data: %s", cfg.Version, a.cfg.Port, cfg.DataDir)
+	if note != "" {
+		log.Print(note)
+	}
 	return a, nil
 }
 
@@ -225,17 +231,80 @@ func (a *App) ActiveStations() int {
 	return n
 }
 
-// Port mengembalikan port HTTP.
+// Port mengembalikan port HTTP yang benar-benar dipakai.
 func (a *App) Port() int { return a.cfg.Port }
 
-// URLs mengembalikan alamat yang bisa dibuka dari komputer kasir di LAN.
+// PortNote berisi pesan bila port 80 dipakai program lain dan server mundur ke 8080.
+func (a *App) PortNote() string { return a.portNote }
+
+// listen: port 0 = coba 80, bila gagal 8080; port lain dipakai persis.
+func listen(port int) (net.Listener, string, error) {
+	if port != 0 {
+		ln, err := net.Listen("tcp", fmt.Sprintf(":%d", port))
+		return ln, "", err
+	}
+	ln, err := net.Listen("tcp", ":80")
+	if err == nil {
+		return ln, "", nil
+	}
+	ln, err2 := net.Listen("tcp", ":8080")
+	if err2 != nil {
+		return nil, "", err2
+	}
+	return ln, "Port 80 dipakai program lain, POS Mekar memakai 8080", nil
+}
+
+// ValidHostName: nama komputer sah sebagai nama NetBIOS (1-15 karakter huruf,
+// angka, '-', bukan angka semua).
+func ValidHostName(n string) bool {
+	if n == "" || len(n) > 15 {
+		return false
+	}
+	digits := true
+	for _, c := range n {
+		switch {
+		case c >= '0' && c <= '9':
+		case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z', c == '-':
+			digits = false
+		default:
+			return false
+		}
+	}
+	return !digits
+}
+
+// HostName mengembalikan nama komputer huruf kecil, atau "" bila tidak sah.
+func (a *App) HostName() string {
+	n, err := os.Hostname()
+	if err != nil {
+		return ""
+	}
+	n = strings.ToLower(strings.TrimSpace(n))
+	if !ValidHostName(n) {
+		return ""
+	}
+	return n
+}
+
+func (a *App) base(host string) string {
+	if a.cfg.Port == 80 {
+		return "http://" + host
+	}
+	return fmt.Sprintf("http://%s:%d", host, a.cfg.Port)
+}
+
+// URLs mengembalikan alamat yang bisa dibuka dari komputer kasir di LAN:
+// alamat nama komputer lebih dulu (bila sah), lalu IP sebagai cadangan.
 func (a *App) URLs() []string {
 	var out []string
+	if h := a.HostName(); h != "" {
+		out = append(out, a.base(h))
+	}
 	for _, ip := range LANAddrs() {
-		out = append(out, fmt.Sprintf("http://%s:%d", ip, a.cfg.Port))
+		out = append(out, a.base(ip))
 	}
 	if len(out) == 0 {
-		out = append(out, fmt.Sprintf("http://localhost:%d", a.cfg.Port))
+		out = append(out, a.base("localhost"))
 	}
 	return out
 }
@@ -279,3 +348,6 @@ func DefaultDataDir() string {
 	}
 	return filepath.Join(filepath.Dir(exe), "data")
 }
+
+// DataDir mengembalikan folder data (database, backup, log).
+func (a *App) DataDir() string { return a.cfg.DataDir }

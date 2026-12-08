@@ -28,9 +28,9 @@ Status: **Tahap 1 selesai dibangun** mengikuti `docs/01-business/` (final),
 1. Salin `dist\posmekar.exe` ke folder tetap, mis. `C:\POSMekar\`.
 2. Jalankan. Jendela status menampilkan alamat kasir dan admin. Data tersimpan di
    `C:\POSMekar\data\` (`posmekar.db`, `backups\`, `posmekar.log`).
-3. Izinkan port 8080 di Windows Firewall untuk jaringan lokal (Windows menanyakan saat pertama jalan).
+3. Server memakai port 80 (bila dipakai program lain, otomatis 8080). Izinkan port itu di Windows Firewall untuk jaringan lokal (Windows menanyakan saat pertama jalan).
 4. Agar jalan otomatis: buat shortcut `posmekar.exe` di folder Startup (`shell:startup`).
-5. Masuk admin di `http://localhost:8080/admin/` dengan **admin / admin**, lalu segera ganti kata sandi
+5. Masuk admin di `http://localhost/admin/` (atau `:8080`, lihat jendela status) dengan **admin / admin**, lalu segera ganti kata sandi
    (tombol "Ganti kata sandi" di kanan atas). Buat akun kasir di menu Pengguna, atur meja kasir di
    menu Meja kasir, dan isi nama toko/logo di Pengaturan.
 
@@ -46,16 +46,16 @@ Status: **Tahap 1 selesai dibangun** mengikuti `docs/01-business/` (final),
    driver pabrik). Nama printer diisi di admin → Meja kasir (kosong = printer bawaan Windows).
 4. Opsional `posmekar-printer.ini` di samping .exe untuk membatasi alamat server yang boleh mencetak:
    ```
-   origin=http://192.168.1.10:8080
+   origin=http://192.168.1.10
    ```
-   Tanpa file ini, semua alamat jaringan lokal (192.168.x, 10.x, 172.16–31.x, localhost) diizinkan.
-5. Buka `http://<IP-server>:8080/kasir/` di Chrome, pilih meja kasir, masuk. Uji printer dari
+   Tanpa file ini, semua alamat jaringan lokal (192.168.x, 10.x, 172.16–31.x, localhost, dan nama komputer satu kata seperti `http://posmekar`) diizinkan.
+5. Buka `http://<nama-komputer-server>/kasir/` (atau IP server; tambahkan `:8080` bila server memakai 8080) di Chrome, pilih meja kasir, masuk. Uji printer dari
    admin → Meja kasir → Cetak uji (buka admin di komputer kasir itu).
 
 ## Menjalankan (opsi)
 
 ```
-posmekar.exe                 jendela status + server di port 8080
+posmekar.exe                 jendela status + server di port 80 (cadangan 8080)
 posmekar.exe -demo           sama, plus data contoh jika database masih kosong
 posmekar.exe -nogui          mode konsol (tanpa jendela)
 posmekar.exe -port 9000 -data D:\posmekar-data

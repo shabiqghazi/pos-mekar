@@ -16,7 +16,7 @@ var version = "dev" // diisi saat build: -ldflags "-X main.version=..."
 
 func main() {
 	cfg := app.Config{Version: version}
-	flag.IntVar(&cfg.Port, "port", 8080, "port HTTP")
+	flag.IntVar(&cfg.Port, "port", 0, "port HTTP (0 = otomatis: 80, bila dipakai program lain 8080)")
 	flag.StringVar(&cfg.DataDir, "data", app.DefaultDataDir(), "folder data (database, backup, log)")
 	flag.BoolVar(&cfg.Demo, "demo", false, "isi contoh barang jika database masih kosong")
 	noGUI := flag.Bool("nogui", false, "jalan tanpa jendela status (mode konsol)")
