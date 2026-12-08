@@ -1,0 +1,148 @@
+@font-face { font-family: 'Poppins'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/poppins-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Poppins'; font-style: normal; font-weight: 500; font-display: swap; src: url('fonts/poppins-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Poppins'; font-style: normal; font-weight: 600; font-display: swap; src: url('fonts/poppins-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Poppins'; font-style: normal; font-weight: 700; font-display: swap; src: url('fonts/poppins-latin-700-normal.woff2') format('woff2'); }
+/* Sumber: web/tailwind.config.js. Token :root disalin apa adanya dari docs/03-design/tema/hangat-rgb.css. */
+:root{
+  --ink: 43 33 24; /* #2B2118 */
+  --ink-2: 92 75 59; /* #5C4B3B */
+  --ink-3: 122 103 84; /* #7A6754 */
+  --paper: 255 253 249; /* #FFFDF9 */
+  --canvas: 246 239 230; /* #F6EFE6 */
+  --line: 234 223 210; /* #EADFD2 */
+  --line-2: 220 205 188; /* #DCCDBC */
+  --line-strong: 138 117 96; /* #8A7560 */
+  --primary: 180 68 14; /* #B4440E */
+  --primary-hover: 152 58 12; /* #983A0C */
+  --primary-soft: 252 233 220; /* #FCE9DC */
+  --primary-ink: 122 46 8; /* #7A2E08 */
+  --success: 11 110 79; /* #0B6E4F */
+  --success-soft: 231 245 238; /* #E7F5EE */
+  --success-ink: 6 74 53; /* #064A35 */
+  --danger: 180 35 24; /* #B42318 */
+  --danger-soft: 253 236 234; /* #FDECEA */
+  --warn-ink: 122 75 0; /* #7A4B00 */
+  --warn-soft: 255 244 204; /* #FFF4CC */
+  --warn-line: 242 201 76; /* #F2C94C */
+  --info: 31 95 168; /* #1F5FA8 */
+  --info-soft: 230 238 248; /* #E6EEF8 */
+  --focus: 255 176 0; /* #FFB000 */
+  --bar: 58 42 30; /* #3A2A1E */
+  --bar-ink: 255 255 255; /* #FFFFFF */
+  --select: 255 243 214; /* #FFF3D6 */
+  /* Ukuran (kasir; admin ditimpa di .admin) */
+  --fs-display: 48px; --fs-total: 40px; --fs-xl: 22px; --fs-lg: 18px; --fs-base: 16px; --fs-sm: 14px;
+  --h-sm: 36px; --hit: 44px; --h-lg: 52px; --pad-x: 16px;
+  --s1: 4px; --s2: 8px; --s3: 16px; --s4: 24px; --s5: 32px;
+  --radius: 14px;
+  --radius-lg: 22px;
+  --radius-pill: 999px;
+  --ease: cubic-bezier(.2,.8,.2,1);
+  --dur-fast: 120ms;
+  --dur: 180ms;
+  --dur-slow: 220ms;
+}
+.admin{ --fs-total: 30px; --fs-xl: 24px; --fs-lg: 18px; --fs-base: 15px; --fs-sm: 13px; --h-sm: 32px; --hit: 40px; --h-lg: 44px; }
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html, body, #app { height: 100%; }
+  body { @apply bg-canvas text-ink font-sans text-base antialiased; font-variant-numeric: tabular-nums; }
+  :focus-visible { outline: none; box-shadow: 0 0 0 3px rgb(var(--focus) / .55); }
+  kbd { @apply inline-flex items-center rounded-sm border border-line-2 bg-paper px-1 text-sm font-semibold text-ink-2; line-height: 1.3; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
+  }
+}
+
+@layer components {
+  .btn { @apply inline-flex min-h-ctl items-center justify-center gap-2 whitespace-nowrap rounded-pill border border-line-2 bg-paper px-4 font-semibold text-ink shadow-1 transition-transform duration-fast select-none; }
+  .btn:hover { @apply bg-canvas; }
+  .btn:active { transform: translateY(1px); }
+  .btn:disabled { @apply cursor-not-allowed opacity-50; transform: none; }
+  .btn-sm { @apply min-h-ctl-sm px-3 text-sm; }
+  .btn-lg { @apply min-h-ctl-lg text-lg; }
+  .btn-primary { @apply border-primary bg-primary text-white shadow-press; }
+  .btn-primary:hover { @apply bg-primary-hover; }
+  .btn-primary:active { box-shadow: 0 1px 0 rgb(var(--primary-ink)); transform: translateY(2px); }
+  .btn-danger { @apply border-danger bg-paper text-danger; }
+  .btn-ghost { @apply border-transparent bg-transparent shadow-none; }
+  .btn.on { @apply border-primary bg-primary-soft text-primary-ink; }
+  .btn svg { width: 18px; height: 18px; flex: none; }
+  .input { @apply h-ctl w-full rounded border border-line-2 bg-paper px-3 text-ink placeholder:text-ink-3 transition-colors duration-fast; }
+  .input:focus { @apply border-primary; }
+  .input-lg { @apply h-ctl-lg text-lg; }
+  .input.money { text-align: right; }
+  .field { @apply grid gap-1; }
+  .field > span { @apply text-sm font-semibold text-ink-2; }
+  .card { @apply rounded-card border border-line bg-paper p-6 shadow-1; }
+  .badge { @apply inline-flex items-center rounded-pill px-2 text-sm font-semibold leading-6; }
+  .badge-promo { @apply bg-primary-soft text-primary-ink; }
+  .badge-ok { @apply bg-success-soft text-success-ink; }
+  .badge-warn { @apply bg-warn-soft text-warn-ink; }
+  .badge-err { @apply bg-danger-soft text-danger; }
+  .badge-muted { @apply bg-canvas text-ink-2; }
+  .msg { @apply rounded border px-4 py-3; }
+  .msg-ok { @apply border-success/30 bg-success-soft text-success-ink; }
+  .msg-warn { @apply border-warn-line bg-warn-soft text-warn-ink; }
+  .msg-err { @apply border-danger/30 bg-danger-soft text-danger; }
+  .msg-info { @apply border-info/30 bg-info-soft text-info; }
+  .seg { @apply inline-flex gap-1 rounded-pill bg-canvas p-1; }
+  .seg > button { @apply min-h-ctl-sm whitespace-nowrap rounded-pill px-3 font-semibold text-ink-2; }
+  .seg > button.on { @apply bg-paper text-ink shadow-1; }
+  dialog.dlg { @apply m-auto w-140 max-w-[94vw] rounded-lg border-0 bg-paper p-6 text-ink shadow-3; max-height: 92vh; }
+  dialog.dlg::backdrop { background: rgb(var(--bar) / .55); }
+  dialog.dlg[open] { @apply motion-safe:animate-dlg-in; }
+  dialog.dlg[open]::backdrop { animation: fade-in 180ms var(--ease) both; }
+  dialog.dlg.closing { @apply motion-safe:animate-dlg-out; }
+  .tbl { @apply w-full border-collapse; }
+  .tbl th { @apply border-b border-line px-3 py-2 text-left text-sm font-semibold text-ink-3; }
+  .tbl td { @apply border-b border-line px-3 py-2; }
+  .tbl .num, .tbl .text-right { text-align: right; }
+  /* baris keranjang yang baru ditambah: sorot sebentar */
+  .flash > td { @apply bg-primary-soft; }
+  .dot { @apply mr-2 inline-block h-[9px] w-[9px] rounded-full bg-line-2; }
+  .dot.on { @apply bg-primary; }
+  .receipt-prev { @apply overflow-auto border border-dashed border-line-2 bg-white p-4 text-ink; font-family: Consolas, "Courier New", monospace; font-size: 12px; white-space: pre; line-height: 1.35; }
+  .receipt-prev img { @apply mx-auto mb-2 block max-w-full; image-rendering: pixelated; }
+}
+
+/* ===== Admin gaya TailAdmin (exe admin-baru): hanya aktif jika <body data-ui="ta"> ===== */
+body[data-ui="ta"] { --canvas: 251 247 240; --paper: 255 255 255; --hit: 42px; --h-sm: 36px; --radius: 8px; --fs-base: 15px; --fs-sm: 14px; }
+body[data-ui="ta"] .btn { border-radius: 8px; box-shadow: none; font-weight: 500; background: #fff; }
+body[data-ui="ta"] .btn:hover { background: rgb(var(--canvas)); }
+body[data-ui="ta"] .btn:active { transform: none; }
+body[data-ui="ta"] .btn-primary { background: rgb(var(--primary)); color: #fff; box-shadow: none; }
+body[data-ui="ta"] .btn-primary:hover { background: rgb(var(--primary-hover)); }
+body[data-ui="ta"] .btn-primary:active { box-shadow: none; transform: none; }
+body[data-ui="ta"] .input { border-radius: 8px; }
+body[data-ui="ta"] .input:focus { box-shadow: 0 0 0 4px rgb(var(--primary) / .14); outline: none; }
+body[data-ui="ta"] .card { border-radius: 16px; padding: 20px 24px; }
+body[data-ui="ta"] .badge { font-size: 13px; line-height: 20px; padding: 2px 10px; }
+body[data-ui="ta"] .seg { border-radius: 8px; }
+body[data-ui="ta"] .seg > button { border-radius: 6px; font-weight: 500; }
+body[data-ui="ta"] dialog.dlg { border-radius: 16px; }
+body[data-ui="ta"] .tbl-wrap { border-radius: 16px; overflow: auto; background: #fff; }
+body[data-ui="ta"] .tbl th { background: rgb(var(--canvas)); border-top: 1px solid rgb(var(--line)); padding: 12px 16px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+body[data-ui="ta"] .tbl td { padding: 0 16px; height: 56px; white-space: nowrap; }
+body[data-ui="ta"] .tbl th:first-child, body[data-ui="ta"] .tbl td:first-child { padding-left: 24px; }
+body[data-ui="ta"] .tbl tbody tr:hover > td { background: #FFFAF2; }
+body[data-ui="ta"] .tbl tbody tr:last-child > td { border-bottom: 0; }
+body[data-ui="ta"] .ta-side a:hover { background: #F6EFE6; }
+body[data-ui="ta"] .ta-stat .ico { background: #F6EFE6; }
+body[data-ui="ta"] .pgn button { font: inherit; min-width: 38px; height: 38px; border: 1px solid rgb(var(--line)); border-radius: 8px; background: #fff; color: rgb(var(--ink-2)); }
+body[data-ui="ta"] .pgn button.on { background: rgb(var(--primary-soft)); color: rgb(var(--primary)); border-color: rgb(var(--primary-soft)); font-weight: 700; }
+body[data-ui="ta"] .pgn button:disabled { opacity: .45; }
+body[data-ui="ta"] dialog.dlg.drawer { margin: 0 0 0 auto; height: 100vh; max-height: 100vh; border-radius: 0; width: max-content !important; min-width: 480px; max-width: min(920px, 100vw); animation: drawer-in 200ms var(--ease) both; }
+body[data-ui="ta"] dialog.dlg.drawer .rounded.border, body[data-ui="ta"] dialog.dlg.drawer .max-w-text { max-width: 560px; }
+body[data-ui="ta"] dialog.dlg.drawer::backdrop { background: rgb(43 33 24 / .4); }
+@keyframes drawer-in { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+body[data-ui="ta"] .kebab { position: relative; }
+body[data-ui="ta"] .skel { display: block; height: 14px; border-radius: 7px; background: linear-gradient(90deg, #F1EAE0 25%, #FAF5EC 50%, #F1EAE0 75%); background-size: 200% 100%; animation: skel 1.2s linear infinite; }
+@keyframes skel { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+body[data-ui="ta"] .side-collapsed .lbl { display: none; }
+
+body[data-ui="ta"] .input.is-invalid { border-color: rgb(var(--danger)); background: rgb(var(--danger-soft)); }

@@ -1,0 +1,8 @@
+/dist/
+/data/
+*.exe
+*.db
+*.db-wal
+*.db-shm
+*.log
+/tools/

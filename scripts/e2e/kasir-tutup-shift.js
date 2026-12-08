@@ -1,0 +1,20 @@
+// Uji browser (Playwright) terhadap server demo: node scripts/e2e/<file>.js  (go run ./cmd/posmekar -nogui -demo -data <dir> -port 18080)
+const { chromium } = require('playwright');
+(async () => { const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1366, height: 768 } });
+p.on('pageerror', (e) => console.log('pageerror', e.message));
+await p.goto('http://127.0.0.1:18080/kasir/'); await p.fill('[name=username]', 'kasir1'); await p.fill('[name=password]', 'kasir'); await p.keyboard.press('Enter'); await p.waitForTimeout(2500);
+await p.keyboard.type('8992628020013'); await p.keyboard.press('Enter'); await p.waitForTimeout(500);
+await p.keyboard.press('F9'); await p.waitForTimeout(400); await p.keyboard.type('5'); await p.keyboard.press('Alt+4'); await p.waitForTimeout(300);
+console.log('debt panel after Alt+4', await p.$$eval('#pdebt', e => e.length), 'cash panel', await p.$$eval('#pcash', e => e.length));
+await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+await p.keyboard.press('F10'); await p.waitForTimeout(200); await p.keyboard.press('6'); await p.waitForTimeout(400);
+await p.keyboard.type('100000'); await p.keyboard.press('Enter'); await p.waitForTimeout(700);
+console.log('step2', (await p.textContent('dialog[open]')).includes('Tutup Shift · Hasil'));
+await p.keyboard.type('123'); await p.keyboard.press('Enter'); await p.keyboard.press('Enter'); await p.waitForTimeout(600);
+console.log('still open after Enter', (await p.textContent('dialog[open]')).includes('Tutup Shift · Hasil'), 'login screen', (await p.$$('[name=username]')).length > 0);
+await p.click('#cclose'); await p.waitForTimeout(500); console.log('confirm', (await p.textContent('body')).includes('Tutup shift dan keluar?'));
+await p.keyboard.press('Escape'); await p.waitForTimeout(400);
+console.log('after Esc on confirm: login screen', (await p.$$('[name=username]')).length > 0, 'result dlg', (await p.textContent('body')).includes('Tutup Shift · Hasil'));
+await p.click('#cclose'); await p.waitForTimeout(400); await p.click('button:has-text("YA, TUTUP SHIFT")'); await p.waitForTimeout(1200);
+console.log('after confirm: login screen', (await p.$$('[name=username]')).length > 0);
+await b.close(); })();
