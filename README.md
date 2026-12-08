@@ -18,7 +18,7 @@ komputer server toko, dan kasir cukup membuka browser ke alamat server. Berjalan
 
 ### Server (komputer yang selalu menyala)
 
-1. Unduh `posmekar.exe` dari halaman [Releases](https://github.com/<PEMILIK>/posmekar/releases).
+1. Unduh `posmekar.exe` dari halaman [Releases](https://github.com/shabiqghazi/pos-mekar/releases).
 2. Salin ke folder tetap, misalnya `C:\POSMekar\`, lalu jalankan.
 3. Izinkan akses jaringan di Windows Firewall saat diminta.
 4. Buka admin di `http://localhost:8080/admin/`, masuk dengan **admin / admin**, dan segera ganti
