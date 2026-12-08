@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>POS Mekar: aplikasi kasir minimarket gratis</title>
+<meta name="description" content="POS Mekar adalah aplikasi kasir minimarket yang gratis dan terbuka. Satu file di komputer server, kasir cukup memakai browser. Jalan di Windows 7.">
+<link rel="icon" href="favicon.ico">
+<style>
+:root{--ink:#2b2118;--ink2:#6b5a4b;--bg:#fffaf3;--card:#fff;--line:#eadfce;--brand:#c2410c;--brand2:#ea580c}
+*{box-sizing:border-box}
+body{margin:0;font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+a{color:var(--brand)}
+.wrap{max-width:960px;margin:0 auto;padding:0 20px}
+header{display:flex;align-items:center;gap:12px;padding:18px 0}
+header img{width:40px;height:40px}
+header b{font-size:20px}
+header nav{margin-left:auto;display:flex;gap:18px;font-size:15px}
+.hero{padding:48px 0 40px;text-align:center}
+.hero h1{font-size:clamp(30px,5vw,46px);line-height:1.15;margin:0 0 16px}
+.hero p{max-width:620px;margin:0 auto 28px;color:var(--ink2);font-size:19px}
+.btn{display:inline-block;padding:13px 24px;border-radius:10px;background:var(--brand);color:#fff;text-decoration:none;font-weight:600}
+.btn:hover{background:var(--brand2)}
+.btn.alt{background:#fff;color:var(--brand);border:1px solid var(--line);margin-left:8px}
+section{padding:36px 0}
+h2{font-size:28px;margin:0 0 20px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+.card h3{margin:0 0 6px;font-size:18px}
+.card p{margin:0;color:var(--ink2);font-size:16px}
+ol{padding-left:22px}li{margin:8px 0}
+code{background:#f4eadb;padding:2px 6px;border-radius:5px;font-size:.9em}
+.note{background:#fff3e0;border:1px solid var(--line);border-radius:12px;padding:14px 18px;color:var(--ink2)}
+footer{border-top:1px solid var(--line);padding:24px 0 40px;color:var(--ink2);font-size:15px;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><img src="logo.png" alt=""><b>POS Mekar</b>
+<nav><a href="#fitur">Fitur</a><a href="#pasang">Cara pasang</a><a href="https://github.com/shabiqghazi/pos-mekar">GitHub</a></nav></header>
+
+<div class="hero">
+<h1>Aplikasi kasir minimarket yang gratis dan mudah dipasang</h1>
+<p>Satu file di komputer server toko. Kasir cukup membuka browser. Jalan di Windows 7 (32-bit maupun 64-bit), tanpa langganan dan tanpa internet.</p>
+<a class="btn" href="https://github.com/shabiqghazi/pos-mekar/releases/latest">Unduh versi terbaru</a><a class="btn alt" href="#pasang">Cara pasang</a>
+</div>
+
+<section id="fitur">
+<h2>Fitur utama</h2>
+<div class="grid">
+<div class="card"><h3>Kasir cepat</h3><p>Scan barcode, barang timbang, racikan, promo, paket, diskon member, bayar tunai, QRIS, transfer, atau utang, serta retur dan tutup shift.</p></div>
+<div class="card"><h3>Admin lengkap</h3><p>Barang, stok FIFO, barang datang, retur supplier, utang, member, promo, pengguna, meja kasir, dan pengaturan toko.</p></div>
+<div class="card"><h3>Laporan</h3><p>Penjualan per barang, per kasir, per jam, per transaksi, dan PPN. Bisa diekspor ke Excel dan PDF.</p></div>
+<div class="card"><h3>Cetak struk</h3><p>Printer thermal USB 58 mm dan 80 mm lewat program kecil di komputer kasir. Struk bisa dicetak ulang dari riwayat.</p></div>
+<div class="card"><h3>Backup otomatis</h3><p>Data dicadangkan tiap 4 jam, dan bisa disalin ke folder kedua.</p></div>
+<div class="card"><h3>Mudah menambah kasir</h3><p>Komputer kasir baru cukup memasang Chrome dan printer helper. Tidak ada pengaturan lain.</p></div>
+</div>
+</section>
+
+<section id="pasang">
+<h2>Cara pasang</h2>
+<h3>Server toko (komputer yang selalu menyala)</h3>
+<ol>
+<li>Unduh <code>posmekar.exe</code> dari halaman <a href="https://github.com/shabiqghazi/pos-mekar/releases/latest">Releases</a>.</li>
+<li>Salin ke folder tetap, misalnya <code>C:\POSMekar\</code>, lalu jalankan. Izinkan akses jaringan di Windows Firewall saat diminta.</li>
+<li>Buka admin di <code>http://localhost/admin/</code> dan masuk dengan <code>admin</code> / <code>admin</code>. Segera ganti kata sandinya.</li>
+<li>Isi nama toko di Pengaturan, buat akun kasir, lalu atur meja kasir.</li>
+</ol>
+<h3>Setiap komputer kasir</h3>
+<ol>
+<li>Pasang Google Chrome (Windows 7: Chrome 109).</li>
+<li>Unduh dan jalankan <code>posmekar-printer.exe</code> dari halaman Releases yang sama.</li>
+<li>Pasang driver printer thermal USB seperti printer Windows biasa, lalu pilih namanya di admin &gt; Meja kasir.</li>
+<li>Buka alamat server di Chrome, misalnya <code>http://nama-komputer-server/kasir/</code>. Alamat lengkapnya tampil di jendela status server.</li>
+</ol>
+<p class="note">Data toko tersimpan di folder <code>data</code> di samping <code>posmekar.exe</code>. Jangan dihapus kecuali ingin mengulang dari awal. Panduan lengkap ada di <a href="https://github.com/shabiqghazi/pos-mekar/blob/main/docs/PASANG-DAN-BUILD.md">PASANG-DAN-BUILD.md</a>.</p>
+</section>
+
+<footer>
+POS Mekar gratis dan terbuka, lisensi <a href="https://github.com/shabiqghazi/pos-mekar/blob/main/LICENSE">MIT</a>.
+<a href="https://saweria.co/shabiqghazi">Dukung proyek ini</a> · <a href="https://github.com/shabiqghazi/pos-mekar">Kode sumber</a>
+</footer>
+</div>
+</body>
+</html>
