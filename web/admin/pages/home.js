@@ -42,6 +42,7 @@ export function HomePage() {
   if (d.needs_price) attn.push(html`<a href="#/products">${num(d.needs_price)} barang belum punya harga jual</a>`);
   if (d.recipe_empty) attn.push(html`<a href="#/products/recipe-empty">${num(d.recipe_empty)} racikan belum punya bahan</a>`);
   if (d.supplier_due_soon) attn.push(html`<a href="#/suppliers/debts">${num(d.supplier_due_soon)} utang supplier jatuh tempo minggu ini</a>`);
+  if (d.recurring_due) attn.push(html`<a href="#/cash/recurring">${num(d.recurring_due)} biaya rutin bulan ini belum dicatat</a>`);
   if (sales && d.customer_debt_total) attn.push(html`<a href="#/debts">Utang pembeli ${rupiah(d.customer_debt_total)}</a>`);
   return html`<div class="motion-safe:animate-page-in">${head}
     ${attn.length > 0 && html`<div class="attn mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-warn-line bg-warn-soft px-4 py-3 text-warn-ink">

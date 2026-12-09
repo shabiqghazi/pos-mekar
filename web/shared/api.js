@@ -84,6 +84,12 @@ export function createApi(app) {
     put: (p, b) => call('PUT', p, b === undefined ? {} : b),
     del: (p) => call('DELETE', p),
     upload: (p, formData) => call('POST', p, formData, true),
+    // blob mengambil file (mis. foto nota) memakai token; dipakai untuk <img> lewat URL.createObjectURL.
+    blob: async (p) => {
+      const res = await raw('GET', p);
+      if (!res.ok) { const d = await res.json().catch(() => ({})); throw new ApiError(d.error || ('Galat ' + res.status), res.status, d.code); }
+      return res.blob();
+    },
     download,
     hasToken: () => !!token,
     setToken,

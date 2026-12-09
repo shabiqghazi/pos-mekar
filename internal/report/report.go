@@ -86,11 +86,14 @@ var Kinds = []struct {
 	Key, Title string
 	Snapshot   bool // posisi saat ini: abaikan periode
 }{
-	{"sales", "Penjualan", false},
-	{"transactions", "Transaksi", false},
+	{"sales", "Ringkasan Penjualan", false},
+	{"transactions", "Daftar Transaksi", false},
 	{"gross-profit", "Laba Kotor", false},
+	{"profit-loss", "Laba", false},
+	{"cash-flow", "Arus Kas", false},
 	{"vat", "PPN", false},
 	{"stock", "Stok", true},
+	{"stock-idle", "Stok Tidak Laku", true},
 	{"product-sales", "Penjualan per Barang", false},
 	{"sales-by-cashier", "Penjualan per Kasir", false},
 	{"sales-by-hour", "Penjualan per Jam", false},
@@ -129,7 +132,8 @@ type Options struct {
 	CategoryID *int64 // 0 = tanpa kategori
 	Q          string
 	By         string // product (default) / unit
-	NoUnsold   bool   // sembunyikan tabel barang tidak laku
+	Days       int    // stock-idle: tidak terjual sejak N hari (30/60/90)
+	Finance    bool   // profit-loss: tampilkan sampai laba bersih (izin finance.view)
 	SupplierID *int64
 	UserID     *int64
 	StationID  *int64
@@ -238,8 +242,14 @@ func Build(ctx context.Context, db *sql.DB, kind string, opt Options) (*Report, 
 		err = b.vat()
 	case "gross-profit":
 		err = b.grossProfit()
+	case "profit-loss":
+		err = b.profitLoss()
+	case "cash-flow":
+		err = b.cashFlow()
 	case "stock":
 		err = b.stock()
+	case "stock-idle":
+		err = b.stockIdle()
 	case "product-sales", "top-products":
 		err = b.productSales()
 	case "transactions":

@@ -91,6 +91,8 @@ type ShiftSummary struct {
 	CashDebtPayment int64  `json:"cash_debt_payment"`
 	CashRefunds     int64  `json:"cash_refunds"` // nilai positif (keluar)
 	Donation        int64  `json:"donation"`     // donasi bersih shift ini (sisihkan dari laci), sudah termasuk di ExpectedCash
+	CashIn          int64  `json:"cash_in"`      // kas masuk lain ke laci (buku kas, SA 17)
+	CashOut         int64  `json:"cash_out"`     // kas keluar dari laci (buku kas, SA 17), nilai positif
 	ExpectedCash    int64  `json:"expected_cash"`
 	CountedCash     int64  `json:"counted_cash"`
 	CashDiff        int64  `json:"cash_diff"`
@@ -155,13 +157,15 @@ func computeSummary(ctx context.Context, q Q, shiftID int64) (*ShiftSummary, err
 	}
 	rows.Close()
 	// Pengembalian tunai dan penjualan tunai perlu dipisah per tanda, bukan per grup.
-	if err := q.QueryRowContext(ctx, `SELECT COALESCE(SUM(CASE WHEN amount > 0 AND kind NOT IN ('debt_payment','donation') THEN amount END),0),
-		COALESCE(SUM(CASE WHEN amount < 0 AND kind <> 'donation_void' THEN -amount END),0),
-		COALESCE(SUM(CASE WHEN kind IN ('donation','donation_void') THEN amount END),0) FROM cash_entries WHERE shift_id = ? AND method = 'cash'`, shiftID).
-		Scan(&s.CashSales, &s.CashRefunds, &s.Donation); err != nil {
+	if err := q.QueryRowContext(ctx, `SELECT COALESCE(SUM(CASE WHEN amount > 0 AND kind NOT IN ('debt_payment','donation','cash_in','cash_out') THEN amount END),0),
+		COALESCE(SUM(CASE WHEN amount < 0 AND kind NOT IN ('donation_void','cash_in','cash_out') THEN -amount END),0),
+		COALESCE(SUM(CASE WHEN kind IN ('donation','donation_void') THEN amount END),0),
+		COALESCE(SUM(CASE WHEN kind = 'cash_in' THEN amount END),0),
+		COALESCE(-SUM(CASE WHEN kind = 'cash_out' THEN amount END),0) FROM cash_entries WHERE shift_id = ? AND method = 'cash'`, shiftID).
+		Scan(&s.CashSales, &s.CashRefunds, &s.Donation, &s.CashIn, &s.CashOut); err != nil {
 		return nil, err
 	}
-	s.ExpectedCash = s.OpeningCash + s.CashSales + s.CashDebtPayment + s.Donation - s.CashRefunds
+	s.ExpectedCash = s.OpeningCash + s.CashSales + s.CashDebtPayment + s.Donation - s.CashRefunds + s.CashIn - s.CashOut
 	_ = q.QueryRowContext(ctx, `SELECT COUNT(*), COALESCE(SUM(total),0) FROM sales WHERE shift_id = ? AND status = 'completed'`, shiftID).Scan(&s.SalesCount, &s.SalesTotal)
 	_ = q.QueryRowContext(ctx, `SELECT COUNT(*) FROM sales WHERE voided_shift_id = ?`, shiftID).Scan(&s.VoidCount)
 	_ = q.QueryRowContext(ctx, `SELECT COUNT(*) FROM customer_returns WHERE shift_id = ?`, shiftID).Scan(&s.ReturnCount)

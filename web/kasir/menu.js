@@ -29,8 +29,9 @@ export function MenuDialog({ dlgId }) {
     [3, 'Retur / tukar barang', 'i-undo', () => openDialog(AskSaleDialog, { title: 'Retur / Tukar Barang', next: 'return' }), can('pos.return')],
     [4, 'Pembatalan transaksi', 'i-trash', () => openDialog(AskSaleDialog, { title: 'Pembatalan Transaksi', next: 'void' }), can('pos.void')],
     [5, 'Buka bahan (racikan)', 'i-cup', () => openDialog(IngredientDialog), can('ingredient.open')],
-    [6, 'Tutup shift', 'i-out', () => openDialog(CloseShiftDialog, {}), true],
-    [7, 'Keluar', 'i-user', askLogout, true],
+    [6, 'Kas keluar / masuk laci', 'i-cash', () => openDialog(CashDialog), can('pos.cash')],
+    [7, 'Tutup shift', 'i-out', () => openDialog(CloseShiftDialog, {}), true],
+    [8, 'Keluar', 'i-user', askLogout, true],
   ];
   const run = (n) => {
     const it = items.find((x) => x[0] === n);
@@ -38,7 +39,7 @@ export function MenuDialog({ dlgId }) {
     closeDialog(dlgId);
     it[3]();
   };
-  const onKey = (e) => { if (/^[1-7]$/.test(e.key)) { run(+e.key); return true; } return false; };
+  const onKey = (e) => { if (/^[1-8]$/.test(e.key)) { run(+e.key); return true; } return false; };
   return html`<${Dialog} title="Lainnya" width=${480} onClose=${() => closeDialog(dlgId)} onKey=${onKey} initialFocus="button[data-n]:not([disabled])" class="overlay menu">
     <div class="grid gap-2">${items.map(([n, label, ic, , ok]) => html`<button type="button" class="btn min-h-ctl-lg justify-start rounded" data-n=${n} disabled=${!ok} title=${ok ? '' : 'Tidak punya izin'} onClick=${() => run(n)}>
       <kbd>${n}</kbd><${Icon} name=${ic} />${label}</button>`)}</div><//>`;
@@ -553,12 +554,66 @@ export function CloseShiftDialog({ dlgId, summary }) {
       <button type="button" ref=${closeRef} id="cclose" class="btn btn-primary flex-1" disabled=${busy} onClick=${close}>TUTUP SHIFT & KELUAR</button>`}>
     <div class="grid gap-1">
       ${row('Uang modal awal', rupiah(sum.opening_cash))}${row('Penjualan tunai', '+ ' + rupiah(sum.cash_sales))}${row('Pelunasan utang tunai', '+ ' + rupiah(sum.cash_debt_payment))}
-      ${sum.donation ? row('Donasi di laci (untuk disisihkan)', (sum.donation < 0 ? '− ' : '') + rupiah(Math.abs(sum.donation))) : ''}${row('Pengembalian tunai (batal/retur)', '− ' + rupiah(sum.cash_refunds))}${row('Seharusnya di laci', rupiah(sum.expected_cash))}${row('Hasil hitung', rupiah(sum.counted_cash))}
+      ${sum.donation ? row('Donasi di laci (untuk disisihkan)', (sum.donation < 0 ? '− ' : '') + rupiah(Math.abs(sum.donation))) : ''}${row('Pengembalian tunai (batal/retur)', '− ' + rupiah(sum.cash_refunds))}
+      ${sum.cash_in ? row('Kas masuk lain ke laci', '+ ' + rupiah(sum.cash_in)) : ''}${sum.cash_out ? row('Kas keluar dari laci', '− ' + rupiah(sum.cash_out)) : ''}${row('Seharusnya di laci', rupiah(sum.expected_cash))}${row('Hasil hitung', rupiah(sum.counted_cash))}
       <div class=${'flex justify-between rounded px-3 py-2 text-lg font-bold ' + (diff === 0 ? 'bg-success-soft text-success-ink' : 'bg-warn-soft text-warn-ink')}><span>SELISIH</span><span>${diff === 0 ? 'Pas' : diff < 0 ? 'Kurang ' + rupiah(-diff) : 'Lebih ' + rupiah(diff)}</span></div>
       ${row('QRIS (cek ke mutasi)', rupiah(sum.qris), 'text-ink-3')}${row('Transfer (cek ke mutasi)', rupiah(sum.transfer), 'text-ink-3')}${row('Utang baru', rupiah(sum.new_debt), 'text-ink-3')}
     </div>
     ${sum.first_counted_cash != null && sum.first_counted_cash !== sum.counted_cash && html`<div class="text-sm text-ink-2">Hitungan pertama ${rupiah(sum.first_counted_cash)} tetap tercatat di riwayat.</div>`}
     <${Err} msg=${err} /><//>`;
+}
+
+// ---------------- Kas keluar / masuk laci (SA 17 §4) ----------------
+function CashDialog({ dlgId }) {
+  const [cats, setCats] = useState(null);
+  const [dir, setDir] = useState('out');
+  const [cat, setCat] = useState(null);
+  const [amt, setAmt] = useState(null);
+  const [note, setNote] = useState('');
+  const [list, setList] = useState([]);
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const amtRef = useRef();
+  const load = () => api.get('/kasir/cash').then((r) => setList(r.items)).catch(() => {});
+  useEffect(() => { api.get('/kasir/cash/categories').then(setCats).catch((e) => setErr(e.message)); load(); }, []);
+  const shown = (cats || []).filter((c) => (dir === 'out' ? c.kind === 'expense' : c.kind === 'income' || c.kind === 'capital'));
+  const choose = (c) => { setCat(c); setErr(''); setTimeout(() => amtRef.current && amtRef.current.focus(), 0); };
+  const lain = cat && /^lain-lain$/i.test(cat.name);
+  const save = async () => {
+    if (busy) return;
+    if (!cat) { setErr('Pilih untuk apa uangnya'); beep('error'); return; }
+    if (!(amt > 0)) { setErr('Ketik jumlah uang'); beep('error'); if (amtRef.current) amtRef.current.focus(); return; }
+    if (lain && !note.trim()) { setErr('Tulis catatan untuk Lain-lain'); beep('error'); return; }
+    const word = dir === 'out' ? 'keluar dari' : 'masuk ke';
+    if (!(await confirmBox(dir === 'out' ? 'Catat kas keluar?' : 'Catat kas masuk?', html`<div class="text-lg">Uang <b>${rupiah(amt)}</b> ${word} laci untuk <b>${cat.name}</b>${note.trim() ? ' (' + note.trim() + ')' : ''}.</div>`, dir === 'out' ? 'YA, KAS KELUAR' : 'YA, KAS MASUK'))) return;
+    setBusy(true);
+    try {
+      const r = await api.post('/kasir/cash', { direction: dir, category_id: cat.id, amount: amt, note: note.trim() });
+      showLast('ok', `${r.number}: ${rupiah(amt)} ${word} laci (${cat.name}). Ikut dihitung saat tutup shift.`, null, 5000);
+      setAmt(null); setNote(''); setCat(null); setErr('');
+      load();
+    } catch (e) { setErr(e.message); } finally { setBusy(false); }
+  };
+  const onKey = (e) => {
+    if (e.key === 'Enter' && e.target.tagName !== 'BUTTON' && cat) { save(); return true; }
+    return false;
+  };
+  return html`<${Dialog} title="Kas Keluar / Masuk Laci" width=${720} onClose=${() => closeDialog(dlgId)} onKey=${onKey} class="overlay">
+    <div class="grid grid-cols-2 gap-2" id="kas-dir">
+      <button type="button" data-dir="out" class=${'btn btn-lg rounded ' + (dir === 'out' ? 'on' : '')} onClick=${() => { setDir('out'); setCat(null); }}>UANG KELUAR dari laci</button>
+      <button type="button" data-dir="in" class=${'btn btn-lg rounded ' + (dir === 'in' ? 'on' : '')} onClick=${() => { setDir('in'); setCat(null); }}>UANG MASUK ke laci</button></div>
+    <div class="text-sm text-ink-2">Untuk apa?</div>
+    <div id="kas-cat" class="grid grid-cols-3 gap-2">${cats == null ? html`<${Spinner} />` : shown.map((c) => html`<button type="button" data-c=${c.id} class=${'btn min-h-14 rounded ' + (cat && cat.id === c.id ? 'on' : '')} onClick=${() => choose(c)}>${c.name}</button>`)}</div>
+    ${cat && html`<div id="kas-form" class="grid gap-4 rounded border border-line p-4 motion-safe:animate-fade-in">
+      <label class="field"><span>Jumlah uang</span><${MoneyInput} inputRef=${amtRef} name="amount" size="lg" value=${amt} onValue=${setAmt} /></label>
+      <label class="field"><span>Catatan${lain ? ' (wajib)' : ' (boleh kosong)'}</span><input name="note" class="input" autocomplete="off" placeholder=${dir === 'out' ? 'mis. beli es batu, bayar tukang' : 'mis. tambahan uang kembalian'} value=${note} onInput=${(e) => setNote(e.target.value)} /></label>
+      <button type="button" id="kas-save" class="btn btn-primary btn-lg w-full" disabled=${busy} onClick=${save}>${dir === 'out' ? 'CATAT KAS KELUAR' : 'CATAT KAS MASUK'} <kbd>Enter</kbd></button></div>`}
+    <${Err} msg=${err} />
+    <div class="grid gap-1"><div class="text-sm font-bold text-ink-2">Dicatat di shift ini</div>
+      <table class="tbl text-sm"><tbody id="kas-list">${list.length ? list.map((x) => html`<tr><td>${clock(x.created_at)}</td><td>${x.category}${x.note ? ' · ' + x.note : ''}${x.status === 'cancelled' ? html` <${Badge} kind="err">DIBATALKAN<//>` : ''}</td>
+        <td class="whitespace-nowrap text-right font-bold tabular-nums">${x.direction === 'out' ? '− ' : '+ '}${rupiah(x.amount)}</td></tr>`)
+        : html`<tr><td class="text-ink-3">Belum ada.</td></tr>`}</tbody></table>
+      <div class="text-sm text-ink-2">Salah catat? Minta Supervisi membatalkan dari admin (Kas & Pengeluaran).</div></div><//>`;
 }
 
 // ---------------- 6e Buka bahan ----------------

@@ -304,21 +304,9 @@ func (b *builder) grossProfit() error {
 	tNet, tCogs := sumCol(rows, "net"), sumCol(rows, "cogs")
 	total := map[string]any{"date": "Total", "net": tNet, "cogs": tCogs, "profit": tNet - tCogs, "margin": pct(tNet-tCogs, tNet)}
 
-	cats, err := b.maps(`SELECT COALESCE(c.name, 'Tanpa kategori') AS category,
-		SUM(x.net) AS net, SUM(x.cogs) AS cogs FROM (
-			SELECT si.product_id, si.net, si.cogs FROM sale_items si JOIN sales s ON s.id = si.sale_id
-			WHERE s.status = 'completed' AND si.product_kind IN ('goods','recipe') AND date(s.created_at) BETWEEN ? AND ?
-			UNION ALL
-			SELECT si.product_id, -(ri.amount - ri.vat_amount), -ri.cogs FROM customer_return_items ri JOIN customer_returns r ON r.id = ri.return_id
-			JOIN sale_items si ON si.id = ri.sale_item_id WHERE si.product_kind IN ('goods','recipe') AND date(r.created_at) BETWEEN ? AND ?
-		) x LEFT JOIN products p ON p.id = x.product_id LEFT JOIN categories c ON c.id = p.category_id
-		GROUP BY category ORDER BY SUM(x.net) - SUM(x.cogs) DESC`, from, to, from, to)
+	cats, err := b.grossByCategory()
 	if err != nil {
 		return err
-	}
-	for _, c := range cats {
-		n, g := i64(c["net"]), i64(c["cogs"])
-		c["net"], c["cogs"], c["profit"], c["margin"] = n, g, n-g, pct(n-g, n)
 	}
 	loss := b.num(`SELECT -SUM(value) FROM stock_movements WHERE type = 'damage' AND date(created_at) BETWEEN ? AND ?`, from, to)
 	noCogs := b.num(`SELECT SUM(si.net) FROM sale_items si JOIN sales s ON s.id = si.sale_id JOIN products p ON p.id = si.product_id
@@ -360,6 +348,28 @@ func (b *builder) grossProfit() error {
 		b.rep.Notes = append(b.rep.Notes, Thousands(pending)+" barang masih memakai harga beli sementara karena stoknya minus saat terjual.")
 	}
 	return nil
+}
+
+// grossByCategory: laba kotor dagangan (barang + racikan) per kategori barang, setelah retur.
+func (b *builder) grossByCategory() ([]map[string]any, error) {
+	from, to := b.rep.From, b.rep.To
+	cats, err := b.maps(`SELECT COALESCE(c.name, 'Tanpa kategori') AS category,
+		SUM(x.net) AS net, SUM(x.cogs) AS cogs FROM (
+			SELECT si.product_id, si.net, si.cogs FROM sale_items si JOIN sales s ON s.id = si.sale_id
+			WHERE s.status = 'completed' AND si.product_kind IN ('goods','recipe') AND date(s.created_at) BETWEEN ? AND ?
+			UNION ALL
+			SELECT si.product_id, -(ri.amount - ri.vat_amount), -ri.cogs FROM customer_return_items ri JOIN customer_returns r ON r.id = ri.return_id
+			JOIN sale_items si ON si.id = ri.sale_item_id WHERE si.product_kind IN ('goods','recipe') AND date(r.created_at) BETWEEN ? AND ?
+		) x LEFT JOIN products p ON p.id = x.product_id LEFT JOIN categories c ON c.id = p.category_id
+		GROUP BY category ORDER BY SUM(x.net) - SUM(x.cogs) DESC`, from, to, from, to)
+	if err != nil {
+		return nil, err
+	}
+	for _, c := range cats {
+		n, g := i64(c["net"]), i64(c["cogs"])
+		c["net"], c["cogs"], c["profit"], c["margin"] = n, g, n-g, pct(n-g, n)
+	}
+	return cats, nil
 }
 
 // ---------- Stok ----------
@@ -560,6 +570,8 @@ func (b *builder) shifts() error {
 		row["cash_debt"] = sum.CashDebtPayment
 		row["cash_refunds"] = sum.CashRefunds
 		row["donation"] = sum.Donation
+		row["cash_in"] = sum.CashIn
+		row["cash_out"] = sum.CashOut
 		row["expected"] = sum.ExpectedCash
 		row["counted"] = sum.CountedCash
 		row["diff"] = sum.CashDiff
@@ -585,10 +597,10 @@ func (b *builder) shifts() error {
 	}
 	cols := []Column{{"station", "Meja", Text}, {"cashier", "Kasir", Text}, {"opened_at", "Buka", Text}, {"closed_at", "Tutup", Text},
 		{"sales_count", "Transaksi", Int}, {"sales_total", "Penjualan", Money}, {"opening_cash", "Modal", Money}, {"cash_sales", "Tunai jual", Money},
-		{"cash_debt", "Tunai pelunasan", Money}, {"cash_refunds", "Tunai keluar", Money}, {"donation", "Donasi", Money}, {"expected", "Seharusnya", Money}, {"counted", "Dihitung", Money},
+		{"cash_debt", "Tunai pelunasan", Money}, {"cash_refunds", "Tunai keluar", Money}, {"donation", "Donasi", Money}, {"cash_in", "Kas masuk lain", Money}, {"cash_out", "Kas keluar laci", Money}, {"expected", "Seharusnya", Money}, {"counted", "Dihitung", Money},
 		{"diff", "Selisih", Money}, {"qris", "QRIS", Money}, {"transfer", "Transfer", Money}, {"new_debt", "Utang baru", Money}, {"note", "Keterangan", Text}}
 	total := map[string]any{"station": "Total"}
-	for _, k := range []string{"sales_count", "sales_total", "cash_sales", "cash_debt", "cash_refunds", "donation", "diff", "qris", "transfer", "new_debt"} {
+	for _, k := range []string{"sales_count", "sales_total", "cash_sales", "cash_debt", "cash_refunds", "donation", "cash_in", "cash_out", "diff", "qris", "transfer", "new_debt"} {
 		total[k] = sumCol(rows, k)
 	}
 	b.rep.Cards = []Card{{Label: "Jumlah shift", Value: int64(len(rows)), Kind: Int},

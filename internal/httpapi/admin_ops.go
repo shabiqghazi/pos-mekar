@@ -77,6 +77,17 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) {
 		out["customer_debt_total"] = debtTotal
 		out["supplier_due_soon"] = supDue
 	}
+	if sess.Can("cash.manage") {
+		if rec, err := recurringList(ctx, s.DB, false); err == nil {
+			var due int
+			for _, it := range rec {
+				if it["due"] == true {
+					due++
+				}
+			}
+			out["recurring_due"] = due
+		}
+	}
 	if sess.Can("dashboard.stock") {
 		var low, neg, needPrice int64
 		_ = s.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM products WHERE active = 1 AND track_stock = 1 AND min_stock IS NOT NULL AND stock_qty <= min_stock`).Scan(&low)

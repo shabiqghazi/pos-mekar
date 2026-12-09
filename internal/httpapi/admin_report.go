@@ -31,6 +31,9 @@ func (s *Server) adminReportRoutes(r chi.Router) {
 func (s *Server) reportKinds(w http.ResponseWriter, r *http.Request) {
 	out := []map[string]any{}
 	for _, k := range report.Kinds {
+		if report.FinanceKind(k.Key) && !sessionOf(r).Can("finance.view") {
+			continue
+		}
 		out = append(out, map[string]any{"key": k.Key, "title": k.Title, "snapshot": k.Snapshot})
 	}
 	writeJSON(w, 200, out)
@@ -48,7 +51,7 @@ const xlsxType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sh
 func (s *Server) getReport(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	opt := report.Options{Period: q.Get("period"), Date: q.Get("date"), From: q.Get("from"), To: q.Get("to"), Sort: q.Get("sort"), Dir: q.Get("dir"),
-		Q: strings.TrimSpace(q.Get("q")), By: q.Get("by"), NoUnsold: q.Get("unsold") == "0", Method: q.Get("method"), State: q.Get("state")}
+		Q: strings.TrimSpace(q.Get("q")), By: q.Get("by"), Method: q.Get("method"), State: q.Get("state")}
 	for k, dst := range map[string]**int64{"category_id": &opt.CategoryID, "supplier_id": &opt.SupplierID, "user_id": &opt.UserID, "station_id": &opt.StationID} {
 		if v := q.Get(k); v != "" {
 			n, err := strconv.ParseInt(v, 10, 64)
@@ -58,6 +61,12 @@ func (s *Server) getReport(w http.ResponseWriter, r *http.Request) {
 			}
 			*dst = &n
 		}
+	}
+	opt.Days, _ = strconv.Atoi(q.Get("days"))
+	opt.Finance = sessionOf(r).Can("finance.view")
+	if report.FinanceKind(chi.URLParam(r, "kind")) && !sessionOf(r).Can("finance.view") {
+		writeJSON(w, 403, apiError{Error: "Laporan ini hanya untuk Admin (pemilik)"})
+		return
 	}
 	rep, err := report.Build(r.Context(), s.DB, chi.URLParam(r, "kind"), opt)
 	if err != nil {

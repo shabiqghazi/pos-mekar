@@ -76,7 +76,9 @@ function ShiftDetail({ id }) {
   if (s.first_counted_cash != null) hist.push(`${clock(s.counted_at)} hitung ${rupiah(s.first_counted_cash)}`);
   if (d.status === 'closed' && s.first_counted_cash != null && s.first_counted_cash !== s.counted_cash) hist.push(`${clock(s.closed_at)} diubah ${rupiah(s.counted_cash)}`);
   const rows = [['Uang modal awal', rupiah(s.opening_cash)], ['Penjualan tunai', '+ ' + rupiah(s.cash_sales)], ['Pelunasan utang tunai', '+ ' + rupiah(s.cash_debt_payment)],
-    ...(s.donation ? [['Donasi di laci (untuk disisihkan)', (s.donation < 0 ? '− ' : '') + rupiah(Math.abs(s.donation))]] : []), ['Pengembalian tunai (batal/retur)', '− ' + rupiah(s.cash_refunds)], ['Seharusnya di laci', rupiah(s.expected_cash), true]];
+    ...(s.donation ? [['Donasi di laci (untuk disisihkan)', (s.donation < 0 ? '− ' : '') + rupiah(Math.abs(s.donation))]] : []), ['Pengembalian tunai (batal/retur)', '− ' + rupiah(s.cash_refunds)],
+    ...(s.cash_in ? [['Kas masuk lain ke laci', '+ ' + rupiah(s.cash_in)]] : []), ...(s.cash_out ? [['Kas keluar dari laci', html`− ${rupiah(s.cash_out)} <a href="#/cash" class="text-sm">lihat</a>`]] : []),
+    ['Seharusnya di laci', rupiah(s.expected_cash), true]];
   if (d.status === 'closed') rows.push(['Hasil hitung', rupiah(s.counted_cash)], ['Selisih', html`<${Diff} v=${s.cash_diff} />`, true]);
   return html`<div class="motion-safe:animate-page-in">
     <${PageHead} title=${`Shift ${s.cashier} · ${s.station}`} sub=${`${dateTime(s.opened_at)}${s.closed_at ? ' – ' + dateTime(s.closed_at) : ' · masih berjalan'}`}>

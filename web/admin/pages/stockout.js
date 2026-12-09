@@ -46,7 +46,7 @@ export function StockOutPage() {
   const cols = [{ key: 'created_at', label: 'Waktu', nowrap: 1, render: (x) => dateTime(x.created_at) }, { key: 'name', label: 'Barang', render: (x) => html`<b>${x.name}</b>` },
     { key: 'qty', label: 'Jumlah', num: true, render: (x) => `${num(x.qty)} ${x.base_unit}` }, { key: 'value', label: 'Kerugian', money: true }, { key: 'reason', label: 'Alasan' }, { key: 'user', label: 'Oleh' }];
   return html`<div class="motion-safe:animate-page-in">
-    <${PageHead} title="Barang keluar" tip="Barang rusak, hilang, atau kedaluwarsa. Nilai kerugian masuk laporan."><${Button} variant="primary" id="new" onClick=${() => setDlg(true)}>+ Catat barang keluar<//><//>
+    <${PageHead} title="Barang keluar" tip="Barang rusak, hilang, atau kedaluwarsa. Nilai kerugian masuk laporan.">${can('report.view') && html`<${LinkButton} href="#/reports/stock-out">Laporan<//>`}<${Button} variant="primary" id="new" onClick=${() => setDlg(true)}>+ Catat barang keluar<//><//>
     ${st.err ? html`<div class="msg msg-err">${st.err}</div>` : st.data && html`<${DataTable} id="t" pageSize=${0} cols=${cols} rows=${st.data.items} empty="Belum ada barang keluar." /><${Pager} total=${st.data.total} page=${pg} per=${50} onPage=${setPg} />`}
     ${dlg && html`<${OutDialog} onClose=${() => setDlg(false)} onDone=${() => { setDlg(false); setVer((v) => v + 1); }} />`}
   </div>`;

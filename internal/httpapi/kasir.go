@@ -44,6 +44,9 @@ func (s *Server) kasirRoutes(r chi.Router) {
 	r.With(need("ingredient.open")).Get("/ingredients", s.ingredients)
 	r.With(need("ingredient.open")).Post("/ingredient-openings", s.kasirOpenIngredient)
 	r.With(need("ingredient.open")).Get("/ingredient-openings", s.kasirOpenings)
+	r.With(need("pos.cash")).Get("/cash/categories", s.kasirCashCategories)
+	r.With(need("pos.cash")).Get("/cash", s.kasirCashList)
+	r.With(need("pos.cash")).Post("/cash", s.kasirCreateCash)
 }
 
 func (s *Server) heartbeat(w http.ResponseWriter, r *http.Request) {

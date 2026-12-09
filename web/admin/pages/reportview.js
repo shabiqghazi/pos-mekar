@@ -4,18 +4,22 @@ import { html, Icon, TA, Tip, RowActions, toast, num, rupiah, Pager, Segmented, 
 import { api, can, iso, takeGlobalQ } from '../lib.js';
 import { dateTime } from '../../shared/format.js';
 import { saleDialog } from './daily.js';
-import { REPORTS } from '../app.js';
+import { REPORTS, reportTitle } from '../app.js';
 
-const SNAPSHOT = { stock: true, 'customer-debts': true, 'supplier-debts': true };
+const SNAPSHOT = { stock: true, 'stock-idle': true, 'customer-debts': true, 'supplier-debts': true };
 // Laporan yang diurutkan di server (Excel/PDF ikut urutan layar): kolom tabel pertama -> nama urutan server.
 const SERVER_SORT = {
   'product-sales': { name: 'name', category: 'category', qty_text: 'qty', qty: 'qty', net: 'net', cogs: 'cogs', profit: 'profit', margin: 'margin', stock_text: 'stock' },
   'sales-by-cashier': { full_name: 'full_name', shifts: 'shifts', trx: 'trx', net: 'net', avg: 'avg', void_text: 'void_value', return_text: 'return_value', cash_diff: 'cash_diff' },
   'sales-by-member': { name: 'name', visits: 'visits', total: 'total', avg: 'avg', member_discount: 'member_discount', last_visit: 'last_visit' },
   transactions: { number: 'number', created_at: 'created_at', cashier: 'cashier', total: 'total' },
+  'stock-idle': { name: 'name', category: 'category', value: 'value', last_sold: 'last_sold', last_received: 'last_received' },
 };
-const DEFAULT_SORT = { 'product-sales': 'net', 'sales-by-cashier': 'net', 'sales-by-member': 'total', transactions: 'created_at' };
-const TEXT_SORT = { name: 1, category: 1, full_name: 1, last_visit: 1, number: 1, cashier: 1 };
+const DEFAULT_SORT = { 'stock-idle': 'value', 'product-sales': 'net', 'sales-by-cashier': 'net', 'sales-by-member': 'total', transactions: 'created_at' };
+const TEXT_SORT = { name: 1, category: 1, full_name: 1, last_visit: 1, number: 1, cashier: 1, last_sold: 1, last_received: 1 };
+// Analisis penjualan: satu halaman, pilihan per kasir / jam / member / cara bayar.
+const ANALYSIS = [['cashier', 'Per kasir'], ['hour', 'Per jam'], ['member', 'Per member'], ['payment', 'Per cara bayar']];
+const IDLE_DAYS = [['30', '30 hari'], ['60', '60 hari'], ['90', '90 hari'], ['180', '180 hari']];
 const saved = {};
 
 function fmt(v, kind) {
@@ -110,10 +114,11 @@ function Filters({ kind, st, set }) {
   const [text, setText] = useState(st.q || '');
   const dq = useDebounced(text.trim(), 300);
   useEffect(() => { if (dq !== (st.q || '')) set({ q: dq }); }, [dq]);
-  const hasCat = kind === 'product-sales' || kind === 'receipts' || kind === 'stock';
+  const hasCat = kind === 'product-sales' || kind === 'receipts' || kind === 'stock' || kind === 'stock-idle';
   const users = useOptions(kind === 'transactions' ? '/admin/users' : '');
   const stations = useOptions(kind === 'transactions' ? '/admin/stations' : '');
   return html`<div class="mb-4 flex flex-wrap items-center gap-3" id="flt">
+    ${kind === 'stock-idle' && html`<span class="text-sm text-ink-3">Tidak terjual sejak</span><span id="days"><${Segmented} items=${IDLE_DAYS} value=${st.days || '30'} onChange=${(v) => set({ days: v })} /></span>`}
     ${kind === 'receipts' && html`<select name="supplier_id" class="input h-ctl-sm w-auto" value=${st.supplier_id || ''} onChange=${(e) => set({ supplier_id: e.target.value })}>
       <option value="">Semua supplier</option>${sups.map((s) => html`<option value=${String(s.id)}>${s.name}</option>`)}</select>`}
     ${hasCat && html`<select name="category_id" class="input h-ctl-sm w-auto" value=${st.category_id || ''} onChange=${(e) => set({ category_id: e.target.value })}>
@@ -128,15 +133,15 @@ function Filters({ kind, st, set }) {
       <option value="">Semua status</option><option value="completed">Selesai</option><option value="void">Dibatalkan</option><option value="returned">Ada retur</option><option value="exchange">Tukar barang</option></select>`}
     <${SearchBox} value=${text} onInput=${setText} placeholder=${kind === 'transactions' ? 'Cari nomor struk, nama, atau HP' : kind === 'sales-by-member' ? 'Cari nama atau nomor HP' : 'Cari nama, kode, atau scan barcode'} />
     ${kind === 'product-sales' && html`<span id="by"><${Segmented} items=${[['product', 'Per barang'], ['unit', 'Per satuan']]} value=${st.by || 'product'} onChange=${(v) => set({ by: v })} /></span>
-      <${Check} id="unsold" checked=${st.unsold !== '0'} onChange=${(v) => set({ unsold: v ? '1' : '0' })}>Tampilkan barang tidak laku<//>`}
+      <a href="#/reports/stock-idle" class="text-sm text-primary">Barang yang tidak laku? Lihat laporan Stok tidak laku</a>`}
   </div>`;
 }
 
-const FILTER_KINDS = { stock: 1, 'product-sales': 1, receipts: 1, 'sales-by-member': 1, transactions: 1 };
+const FILTER_KINDS = { stock: 1, 'stock-idle': 1, 'product-sales': 1, receipts: 1, 'sales-by-member': 1, transactions: 1 };
 
-function Report({ kind }) {
-  const title = (REPORTS.find((r) => r[0] === kind) || [kind, kind])[1];
-  const [st, setSt] = useState(() => { const g = takeGlobalQ(); if (g && saved[kind]) saved[kind].q = g; return saved[kind] || { period: kind === 'product-sales' ? 'month' : 'day', date: iso(new Date()), from: '', to: '', q: '', category_id: '', supplier_id: '', by: 'product', unsold: '1', sort: DEFAULT_SORT[kind] || '', dir: 'desc', q: g || '' }; });
+function Report({ kind, head, headTitle }) {
+  const title = headTitle || reportTitle(kind);
+  const [st, setSt] = useState(() => { const g = takeGlobalQ(); if (g && saved[kind]) saved[kind].q = g; return saved[kind] || { period: kind === 'product-sales' ? 'month' : 'day', date: iso(new Date()), from: '', to: '', q: '', category_id: '', supplier_id: '', by: 'product', days: '30', sort: DEFAULT_SORT[kind] || '', dir: 'desc', q: g || '' }; });
   saved[kind] = st;
   const set = (p) => setSt((s) => ({ ...s, ...p }));
   const P = new URLSearchParams();
@@ -151,7 +156,8 @@ function Report({ kind }) {
     if (st.supplier_id && kind === 'receipts') P.set('supplier_id', st.supplier_id);
     if (kind === 'transactions') for (const k of ['user_id', 'station_id', 'method', 'state']) if (st[k]) P.set(k, st[k]);
   }
-  if (kind === 'product-sales') { if (st.by === 'unit') P.set('by', 'unit'); if (st.unsold === '0') P.set('unsold', '0'); }
+  if (kind === 'product-sales' && st.by === 'unit') P.set('by', 'unit');
+  if (kind === 'stock-idle') P.set('days', st.days || '30');
   if (SERVER_SORT[kind]) { P.set('sort', st.sort); P.set('dir', st.dir); }
   const q = P.toString();
   const [pages, setPages] = useState({});
@@ -170,7 +176,8 @@ function Report({ kind }) {
   if (kind === 'product-sales') tipNotes.push('Untuk melihat barang terlaris, urutkan kolom Terjual dari terbesar.');
   const noteTip = tipNotes.join(' ');
   return html`<div class="motion-safe:animate-page-in">
-    <${PageHead} tip=${noteTip} title=${(kind === 'product-sales' || kind.startsWith('sales-by') ? '' : 'Laporan ') + title}><${DownloadButtons} kind=${kind} query=${q} rows=${r && r.tables && r.tables[0] ? (r.tables[0].total_rows || (r.tables[0].rows || []).length) : 0} /><//>
+    <${PageHead} tip=${noteTip} title=${(kind === 'product-sales' || headTitle ? '' : 'Laporan ') + title}><${DownloadButtons} kind=${kind} query=${q} rows=${r && r.tables && r.tables[0] ? (r.tables[0].total_rows || (r.tables[0].rows || []).length) : 0} /><//>
+    ${head}
     ${SNAPSHOT[kind] ? html`<div class="mb-4 flex items-center gap-2" id="pn"><${Badge} kind="ok">PER HARI INI<//><span class="text-sm text-ink-3">Posisi saat ini, tanpa pilihan periode.</span></div>`
       : html`<${PeriodNav} value=${st} onChange=${setSt} range />`}
     ${FILTER_KINDS[kind] && html`<${Filters} kind=${kind} st=${st} set=${set} />`}
@@ -189,7 +196,11 @@ function Report({ kind }) {
 }
 
 export function ReportPage({ args }) {
-  let kind = args[0] || REPORTS[0][0];
-  if (kind === 'top-products') kind = 'product-sales';
+  const kind = args[0] || REPORTS[0][0];
+  if (kind === 'analysis') {
+    const sub = ANALYSIS.some((a) => a[0] === args[1]) ? args[1] : 'cashier';
+    const head = html`<div class="mb-4" id="an"><${Segmented} items=${ANALYSIS} value=${sub} onChange=${(v) => { location.hash = '#/reports/analysis/' + v; }} /></div>`;
+    return html`<${Report} kind=${'sales-by-' + sub} key=${sub} head=${head} headTitle="Analisis penjualan" />`;
+  }
   return html`<${Report} kind=${kind} key=${kind} />`;
 }

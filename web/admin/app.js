@@ -17,18 +17,27 @@ import { StockOutPage, OpeningsPage } from './pages/stockout.js';
 import { SupplierReturnsPage } from './pages/supreturns.js';
 import { StockPage } from './pages/stock.js';
 import { SuppliersPage } from './pages/suppliers.js';
+import { CashPage } from './pages/cash.js';
 import { ImportPage } from './pages/import.js';
 import { UsersPage, StationsPage, SettingsPage } from './pages/system.js';
 
 installIcons();
 
-// Laporan di menu samping (submenu). Rekap shift & batal/retur punya halaman sendiri.
+// Laporan di menu samping (submenu), v1.2.0: 11 menu dalam 3 kelompok.
+// Stok, Barang keluar, dan Buka bahan tetap bisa dibuka lewat tombol "Laporan" di halamannya (REPORT_TITLES).
 export const REPORTS = [
-  ['sales', 'Penjualan', 'Penjualan'], ['transactions', 'Transaksi'], ['gross-profit', 'Laba kotor'], ['vat', 'PPN'], ['product-sales', 'Penjualan per barang'],
-  ['sales-by-cashier', 'Per kasir', 'Analisis'], ['sales-by-hour', 'Per jam ramai'], ['sales-by-member', 'Per member'], ['sales-by-payment', 'Per metode bayar'],
-  ['stock', 'Stok', 'Stok & utang'], ['customer-debts', 'Utang pembeli'], ['supplier-debts', 'Utang supplier'], ['stock-out', 'Barang keluar'], ['receipts', 'Barang datang'],
-  ['ingredient-openings', 'Buka bahan'],
+  ['sales', 'Ringkasan penjualan', 'Penjualan'], ['transactions', 'Daftar transaksi'], ['product-sales', 'Penjualan per barang'], ['analysis', 'Analisis penjualan'],
+  ['profit-loss', 'Laba', 'Keuangan'], ['cash-flow', 'Arus kas', null, 'finance.view'], ['vat', 'PPN'],
+  ['receipts', 'Barang datang', 'Gudang & utang'], ['supplier-debts', 'Utang supplier'], ['customer-debts', 'Utang pembeli'], ['stock-idle', 'Stok tidak laku'],
 ];
+// Judul laporan yang tidak ada di menu (dibuka dari halaman lain).
+export const REPORT_TITLES = { stock: 'Stok', 'stock-out': 'Barang keluar', 'ingredient-openings': 'Buka bahan' };
+// Alamat lama -> alamat baru (bookmark/tautan lama tetap jalan).
+const REPORT_ALIAS = { 'gross-profit': ['profit-loss'], 'top-products': ['product-sales'], 'sales-by-cashier': ['analysis', 'cashier'], 'sales-by-hour': ['analysis', 'hour'],
+  'sales-by-member': ['analysis', 'member'], 'sales-by-payment': ['analysis', 'payment'] };
+// Laporan yang boleh dilihat pengguna ini. Tanpa finance.view (Supervisi), "Laba" hanya sampai laba kotor dan Arus kas disembunyikan.
+export const visibleReports = () => REPORTS.filter((r) => !r[3] || can(r[3])).map((r) => r[0] === 'profit-loss' && !can('finance.view') ? ['profit-loss', 'Laba kotor', r[2]] : r);
+export const reportTitle = (k) => (visibleReports().find((r) => r[0] === k) || [k, REPORT_TITLES[k] || k])[1];
 
 // C: komponen halaman (Preact); menerima args = sisa alamat setelah nama menu.
 const NAV = [
@@ -38,6 +47,7 @@ const NAV = [
   { key: 'shifts', label: 'Shift & Kas', icon: 'i-clock', ok: () => can('shift.view'), C: ShiftsPage },
   { key: 'voids', label: 'Batal & Retur', icon: 'i-undo', ok: () => can('audit.view'), C: VoidsPage },
   { key: 'debts', label: 'Utang pembeli', icon: 'i-note', ok: () => can('debt.view'), C: DebtsPage },
+  { key: 'cash', label: 'Kas & Pengeluaran', icon: 'i-bank', ok: () => can('cash.manage'), C: CashPage },
   { grp: 'Barang & harga' },
   { key: 'products', label: 'Barang', icon: 'i-box', ok: () => can('product.view'), C: ProductsPage },
   { key: 'promos', label: 'Promo & paket', icon: 'i-tag', ok: () => can('promo.manage'), C: PromosPage },
@@ -139,6 +149,10 @@ function parseRoute() {
   if (!item) item = NAV[0];
   const args = item.key === parts[0] ? parts.slice(1) : [];
   if (item.key === 'reports' && !args[0]) args[0] = REPORTS[0][0];
+  if (item.key === 'reports' && REPORT_ALIAS[args[0]]) {
+    args.splice(0, 1, ...REPORT_ALIAS[args[0]]);
+    history.replaceState(null, '', '#/reports/' + args.join('/'));
+  }
   return { item, args };
 }
 
@@ -160,7 +174,7 @@ function Sidebar({ route }) {
     const on = route.item === n;
     if (n.sub) {
       out.push(html`<${NavLink} href=${'#/' + n.key} on=${on && false} icon=${n.icon}>${n.label}<span class=${'ml-auto text-xs transition-transform duration-fast ' + (on ? 'rotate-180' : '')}>▾</span><//>`);
-      if (on) out.push(html`<div class="mb-2 ml-6 grid gap-px border-l border-white/15 pl-3 motion-safe:animate-fade-in">${n.sub.map(([k, l, g]) => html`${g && html`<div class="px-2 pb-1 pt-3 text-[10px] font-bold uppercase tracking-[.12em] text-bar-ink/40">${g}</div>`}<${NavLink} sub href=${'#/' + n.key + '/' + k} on=${route.args[0] === k}>${l}<//>`)}</div>`);
+      if (on) out.push(html`<div class="mb-2 ml-6 grid gap-px border-l border-white/15 pl-3 motion-safe:animate-fade-in">${visibleReports().map(([k, l, g]) => html`${g && html`<div class="px-2 pb-1 pt-3 text-[10px] font-bold uppercase tracking-[.12em] text-bar-ink/40">${g}</div>`}<${NavLink} sub href=${'#/' + n.key + '/' + k} on=${route.args[0] === k}>${l}<//>`)}</div>`);
     } else out.push(html`<${NavLink} href=${'#/' + n.key} on=${on} icon=${n.icon}>${n.label}<//>`);
   }
   return html`<nav class="flex w-[240px] flex-none flex-col gap-px overflow-auto bg-bar px-3 py-4 text-bar-ink">
@@ -182,7 +196,7 @@ function TaSidebar({ route, collapsed }) {
     const cls = 'flex min-h-[40px] items-center gap-3 rounded-sm px-3 font-medium no-underline transition-colors duration-fast ' + (on && !n.sub ? 'bg-primary-soft text-primary' : 'text-ink-2');
     out.push(html`<a href=${'#/' + n.key} class=${cls} title=${n.label}><${Icon} name=${n.icon} size=${20} />${!collapsed && n.label}</a>`);
     if (n.sub && on && !collapsed) {
-      out.push(html`<div class="mb-1 grid gap-px">${n.sub.map(([k, l, g]) => html`${g && html`<div class="px-3 pb-1 pt-3 pl-[44px] text-[11px] font-semibold uppercase tracking-[.1em] text-ink-3/70">${g}</div>`}
+      out.push(html`<div class="mb-1 grid gap-px">${visibleReports().map(([k, l, g]) => html`${g && html`<div class="px-3 pb-1 pt-3 pl-[44px] text-[11px] font-semibold uppercase tracking-[.1em] text-ink-3/70">${g}</div>`}
         <a href=${'#/reports/' + k} class=${'flex min-h-[36px] items-center rounded-sm pl-[44px] pr-3 text-sm no-underline ' + (route.args[0] === k ? 'bg-primary-soft font-semibold text-primary' : 'text-ink-2')}>${l}</a>`)}</div>`);
     }
   }
@@ -228,12 +242,12 @@ function Shell() {
   const palRef = useRef(() => {});
   const palPages = [];
   { let g = ''; for (const n of NAV) { if (n.grp) { g = n.grp; continue; } if (n.ok()) palPages.push({ label: n.label, group: g, href: '#/' + n.key }); } }
-  if (can('report.view')) REPORTS.forEach((r) => palPages.push({ label: 'Laporan ' + r[1], group: 'Laporan', href: '#/reports/' + r[0] }));
+  if (can('report.view')) visibleReports().forEach((r) => palPages.push({ label: 'Laporan ' + r[1], group: 'Laporan', href: '#/reports/' + r[0] }));
   const toggle = () => setCollapsed((c) => { try { localStorage.setItem('posmekar.admin.side', c ? '0' : '1'); } catch (e) { /* abaikan */ } return !c; });
   // breadcrumb: grup menu › halaman (› nama laporan)
   { let g = 'Menu'; for (const n of NAV) { if (n.grp) { g = n.grp; continue; } if (n === route.item) break; }
     const cr = [{ label: g, href: '#/home' }, { label: route.item.label, href: '#/' + route.item.key }];
-    if (route.item.key === 'reports') { const sub = REPORTS.find((r) => r[0] === route.args[0]); cr[0] = { label: 'Laporan' }; cr.pop(); cr.push({ label: sub ? sub[1] : 'Laporan' }); }
+    if (route.item.key === 'reports') { cr[0] = { label: 'Laporan' }; cr.pop(); cr.push({ label: route.args[0] ? reportTitle(route.args[0]) : 'Laporan' }); }
     crumb.v = route.item.key === 'home' ? [] : cr; }
   useEffect(applyTitle, []);
   const { item, args } = route;

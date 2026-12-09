@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/xuri/excelize/v2"
 
@@ -148,12 +149,31 @@ func TestSalesReportsL1toL11(t *testing.T) {
 	if r := rowOf(build("product-sales", Options{From: "2026-12-03", To: "2026-12-03", Period: "range"}).Tables[0], "Sabun"); i64(r["qty"]) != -2 {
 		t.Fatalf("L2 tgl 3: %v", r)
 	}
-	// L3: Teh tidak terjual, 10 x 2000
-	if r := rowOf(ps.Tables[1], "Teh Botol"); i64(r["stock_value"]) != 20000 {
+	// L3: Teh tidak pernah terjual, 10 x 2000 -> masuk laporan Stok Tidak Laku; Indomie terjual 9 hari lalu.
+	if len(ps.Tables) != 1 {
+		t.Fatalf("L3 product-sales tidak boleh berisi tabel barang tidak laku lagi: %d tabel", len(ps.Tables))
+	}
+	defer func(f func() time.Time) { domain.Now = f }(domain.Now)
+	domain.Now = func() time.Time { return time.Date(2026, 12, 10, 12, 0, 0, 0, time.Local) }
+	idle := build("stock-idle", Options{})
+	if r := rowOf(idle.Tables[0], "Teh Botol"); i64(r["value"]) != 20000 || r["last_sold"] != "Belum pernah" {
 		t.Fatalf("L3 %v", r)
 	}
+	for _, r := range idle.Tables[0].Rows {
+		if r["name"] == "Indomie Goreng" {
+			t.Fatalf("L3 Indomie terjual 30 hari terakhir, tidak boleh tampil")
+		}
+	}
+	if idle.Filters["Tidak terjual sejak"] != "30 hari" || idle.PeriodKey != "now" {
+		t.Fatalf("L3 filter %v", idle.Filters)
+	}
+	// L3b: 90 hari ke depan -> Indomie (terakhir terjual awal Desember) belum masuk; geser jam 100 hari -> masuk.
+	domain.Now = func() time.Time { return time.Date(2027, 3, 20, 12, 0, 0, 0, time.Local) }
+	if far := build("stock-idle", Options{Days: 90}); len(far.Tables[0].Rows) < 2 {
+		t.Fatalf("L3b %v", far.Tables[0].Rows)
+	}
 	// L4: barcode dus -> hanya Indomie, semua satuan
-	q := build("product-sales", Options{Q: "8990001", NoUnsold: true})
+	q := build("product-sales", Options{Q: "8990001"})
 	if len(q.Tables) != 1 || len(q.Tables[0].Rows) != 1 || i64(q.Tables[0].Rows[0]["qty"]) != 43 || q.Filters["Pencarian"] != "8990001" {
 		t.Fatalf("L4 %v %v", q.Tables[0].Rows, q.Filters)
 	}

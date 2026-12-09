@@ -29,6 +29,7 @@ type Server struct {
 	Backup       func() (string, error)
 	BackupStatus func() map[string]any
 	Imports      *importer.Store
+	DataDir      string // folder data (lampiran foto nota di DataDir/lampiran)
 }
 
 // ActiveWindow adalah batas waktu heartbeat agar meja dihitung aktif.

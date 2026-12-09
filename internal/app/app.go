@@ -66,7 +66,7 @@ func Start(cfg Config, web fs.FS) (*App, error) {
 	}
 
 	a := &App{cfg: cfg, DB: conn, Errc: make(chan error, 1)}
-	api := &httpapi.Server{DB: conn, Version: cfg.Version, Backup: a.Backup, BackupStatus: a.BackupStatus, Imports: importer.NewStore()}
+	api := &httpapi.Server{DB: conn, Version: cfg.Version, Backup: a.Backup, BackupStatus: a.BackupStatus, Imports: importer.NewStore(), DataDir: cfg.DataDir}
 
 	ln, note, err := listen(cfg.Port)
 	if err != nil {

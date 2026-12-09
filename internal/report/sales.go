@@ -243,22 +243,6 @@ WHERE (:category_id IS NULL OR COALESCE(p.category_id, 0) = :category_id)
                   WHERE u.product_id = p.id AND b.code = :q))
 GROUP BY x.product_id, x.unit_id`
 
-const unsoldSQL = `
-SELECT p.id, p.name, c.name AS category, p.kind, p.base_unit, p.stock_qty,
-       (SELECT COALESCE(SUM(b.qty_remaining * b.unit_cost_c), 0) / 100 FROM stock_batches b WHERE b.product_id = p.id) AS stock_value,
-       (SELECT MAX(s.created_at) FROM sale_items si JOIN sales s ON s.id = si.sale_id
-         WHERE si.product_id = p.id AND s.status = 'completed') AS last_sold,
-       (SELECT MAX(r.created_at) FROM receipt_items ri JOIN receipts r ON r.id = ri.receipt_id
-         WHERE ri.product_id = p.id AND r.status = 'posted') AS last_received
-FROM products p LEFT JOIN categories c ON c.id = p.category_id
-WHERE p.active = 1 AND p.kind IN ('goods','recipe','coin')
-  AND NOT EXISTS (SELECT 1 FROM sale_items si JOIN sales s ON s.id = si.sale_id
-                  WHERE si.product_id = p.id AND s.status = 'completed'
-                    AND s.created_at >= :from AND s.created_at < :to_excl)
-  AND (:category_id IS NULL OR COALESCE(p.category_id, 0) = :category_id)
-  AND (:q IS NULL OR p.search_name LIKE '%' || lower(:q) || '%' OR p.code = :q)
-ORDER BY stock_value DESC, p.name`
-
 // ---------- Penjualan per barang ----------
 
 func (b *builder) productSales() error {
@@ -370,35 +354,6 @@ func (b *builder) productSales() error {
 	if byUnit {
 		b.rep.Filters["Rincian"] = "per satuan jual"
 	}
-	if b.opt.NoUnsold {
-		return nil
-	}
-	un, err := b.maps(unsoldSQL, b.rangeArgs(sql.Named("category_id", b.catArg()), sql.Named("q", b.qArg()))...)
-	if err != nil {
-		return err
-	}
-	var tv int64
-	for _, u := range un {
-		if m := prods[i64(u["id"])]; m != nil {
-			u["stock_text"] = m.stockText()
-		}
-		if u["category"] == nil {
-			u["category"] = "Tanpa kategori"
-		}
-		for _, k := range []string{"last_sold", "last_received"} {
-			if u[k] == nil {
-				u[k] = "-"
-			}
-		}
-		tv += i64(u["stock_value"])
-	}
-	if len(un) > maxRows {
-		un = un[:maxRows]
-	}
-	b.rep.Tables = append(b.rep.Tables, Table{Title: "Barang tidak laku (tidak terjual di periode ini)", Rows: un,
-		Columns: []Column{{"name", "Barang", Text}, {"category", "Kategori", Text}, {"stock_text", "Sisa stok", Text}, {"stock_value", "Nilai stok (FIFO)", Money},
-			{"last_sold", "Terakhir terjual", Text}, {"last_received", "Terakhir datang", Text}},
-		Total: map[string]any{"name": "Total", "stock_value": tv}})
 	return nil
 }
 

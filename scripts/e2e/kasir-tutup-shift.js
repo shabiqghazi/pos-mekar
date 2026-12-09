@@ -7,7 +7,7 @@ await p.keyboard.type('8992628020013'); await p.keyboard.press('Enter'); await p
 await p.keyboard.press('F9'); await p.waitForTimeout(400); await p.keyboard.type('5'); await p.keyboard.press('Alt+4'); await p.waitForTimeout(300);
 console.log('debt panel after Alt+4', await p.$$eval('#pdebt', e => e.length), 'cash panel', await p.$$eval('#pcash', e => e.length));
 await p.keyboard.press('Escape'); await p.waitForTimeout(300);
-await p.keyboard.press('F10'); await p.waitForTimeout(200); await p.keyboard.press('6'); await p.waitForTimeout(400);
+await p.keyboard.press('F10'); await p.waitForTimeout(200); await p.keyboard.press('7'); await p.waitForTimeout(400);
 await p.keyboard.type('100000'); await p.keyboard.press('Enter'); await p.waitForTimeout(700);
 console.log('step2', (await p.textContent('dialog[open]')).includes('Tutup Shift · Hasil'));
 await p.keyboard.type('123'); await p.keyboard.press('Enter'); await p.keyboard.press('Enter'); await p.waitForTimeout(600);
