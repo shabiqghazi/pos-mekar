@@ -241,7 +241,13 @@ func OpeningAuto(ctx context.Context, q Q) (receivable, inventory, payable int64
 	if err = q.QueryRowContext(ctx, `SELECT COALESCE(SUM(qty_remaining * unit_cost_c),0) FROM stock_batches WHERE qty_remaining > 0`).Scan(&invC); err != nil {
 		return
 	}
-	inventory = centsToRp(invC)
+	// Stok minus (terjual sebelum barang datang) mengurangi persediaan sebesar harga sementaranya;
+	// saat barang datang, koreksi harganya dicatat di periode itu (lihat ledger aturan 6).
+	var pendC int64
+	if err = q.QueryRowContext(ctx, `SELECT COALESCE(SUM((qty - reversed_qty) * unit_cost_c),0) FROM stock_consumptions WHERE pending = 1`).Scan(&pendC); err != nil {
+		return
+	}
+	inventory = centsToRp(invC - pendC)
 	err = q.QueryRowContext(ctx, `SELECT COALESCE(SUM(r.total - COALESCE((SELECT SUM(amount) FROM supplier_payments WHERE receipt_id = r.id),0)),0)
 		FROM receipts r WHERE r.payment = 'credit' AND r.status = 'posted'`).Scan(&payable)
 	return

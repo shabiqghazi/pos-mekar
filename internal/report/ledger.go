@@ -201,8 +201,18 @@ func (b *builder) buildLedger(r ledgerRange) (ledger, error) {
 	// 6. Mutasi stok (HPP, racikan, barang keluar, opname, penyesuaian nilai). Barang datang,
 	//    retur supplier, dan stok awal dijurnal dari dokumennya (aturan 7–9).
 	before = L.sum()
-	movs, err := q(`SELECT type, SUM(value) AS v FROM stock_movements WHERE created_at >= :lo AND created_at < :hi
-		AND type NOT IN ('receipt','receipt_cancel','supplier_return','supplier_exchange_in','opening','coin_in','coin_count')
+	//    Koreksi harga beli stok minus (stock_consumptions.corrected_at) dicatat pada saat koreksinya,
+	//    bukan di tanggal penjualan lama: nilai mutasi di tanggal asalnya memakai harga sementara
+	//    (original_cost_c), selisihnya masuk periode barang datang. Periode tutup buku tidak berubah.
+	movs, err := q(`SELECT type, SUM(v) AS v FROM (
+		SELECT m.type, m.value + COALESCE((SELECT SUM(CAST(ROUND(c.qty * (c.unit_cost_c - c.original_cost_c) / 100.0) AS INTEGER))
+			FROM stock_consumptions c WHERE c.movement_id = m.id AND c.corrected_at IS NOT NULL AND c.original_cost_c IS NOT NULL), 0) AS v
+		FROM stock_movements m WHERE m.created_at >= :lo AND m.created_at < :hi
+		UNION ALL
+		SELECT m.type, -CAST(ROUND(c.qty * (c.unit_cost_c - c.original_cost_c) / 100.0) AS INTEGER) AS v
+		FROM stock_consumptions c JOIN stock_movements m ON m.id = c.movement_id
+		WHERE c.corrected_at IS NOT NULL AND c.original_cost_c IS NOT NULL AND c.corrected_at >= :lo AND c.corrected_at < :hi
+	) x WHERE type NOT IN ('receipt','receipt_cancel','supplier_return','supplier_exchange_in','opening','coin_in','coin_count')
 		GROUP BY type`)
 	if err != nil {
 		return nil, err

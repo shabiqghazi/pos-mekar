@@ -330,7 +330,7 @@ func (b *builder) balanceSheet() error {
 	b.rep.Tables = []Table{s.table("")}
 	b.rep.Notes = []string{
 		"Modal pemilik = saldo awal + setoran modal + laba tahun-tahun sebelumnya − prive tahun-tahun sebelumnya (tutup buku akhir tahun otomatis).",
-		"Persediaan memakai nilai FIFO dari transaksi. Jika berbeda dengan laporan Stok (mis. koreksi harga beli untuk barang yang terjual sebelum saldo awal), sesuaikan lewat Jurnal umum.",
+		"Persediaan memakai nilai FIFO dari transaksi. Koreksi harga beli barang yang terjual saat stok minus dicatat pada tanggal barang datang, sehingga periode yang sudah ditutup tidak berubah.",
 	}
 	b.suspenseNote(all)
 	return nil
