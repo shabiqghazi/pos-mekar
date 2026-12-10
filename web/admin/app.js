@@ -273,7 +273,7 @@ function Shell() {
     <div class="flex min-w-0 flex-1 flex-col">
       ${TA ? html`<${TaTopbar} onPassword=${() => setPw(true)} onToggle=${toggle} openPal=${() => palRef.current()} />` : html`<${Topbar} onPassword=${() => setPw(true)} />`}
       ${!A.online && html`<div class="offline-bar flex-none bg-danger px-6 py-2 font-bold text-white">Tidak terhubung ke server. Periksa jaringan atau komputer server.</div>`}
-      <main id="main" class=${'min-h-0 flex-1 overflow-auto px-8 pb-8 ' + (TA ? 'pt-6' : 'pt-6')}><${item.C} args=${args} key=${A.hash} /></main>
+      <main id="main" class=${'min-h-0 flex-1 overflow-auto px-8 pb-8 ' + (TA ? 'pt-6' : 'pt-6')} style=${TA ? 'scroll-padding-bottom:88px' : null}><${item.C} args=${args} key=${A.hash} /></main>
     </div>
     ${TA && html`<${Palette} pages=${palPages} onOpenRef=${palRef} />`}
     ${pw && html`<${PasswordDialog} onClose=${() => setPw(false)} />`}

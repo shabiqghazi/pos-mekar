@@ -4,7 +4,7 @@ go version | findstr /C:"go1.20" >nul || (echo Gunakan Go 1.20.x & exit /b 1)
 set GOOS=windows
 set GOARCH=386
 set CGO_ENABLED=0
-if "%VERSION%"=="" set VERSION=1.3.2
+if "%VERSION%"=="" set VERSION=1.3.3
 rem Resource .exe: manifest + ikon logo (sumber ikon: assets\logo, buat ulang dengan assets\logo\buat-ikon.py).
 go run github.com/akavel/rsrc -manifest cmd\posmekar\posmekar.manifest -ico cmd\posmekar\posmekar.ico -arch 386 -o cmd\posmekar\rsrc_windows_386.syso || exit /b 1
 go run github.com/akavel/rsrc -ico cmd\posmekar-printer\posmekar-printer.ico -arch 386 -o cmd\posmekar-printer\rsrc_windows_386.syso || exit /b 1

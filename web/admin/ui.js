@@ -17,17 +17,23 @@ export function Tip({ text, label = 'Keterangan', class: cls = '' }) {
   const ref = useRef();
   const pop = useRef();
   // Ukur popup sebenarnya lalu geser/balik agar selalu di dalam layar (juga di dalam dialog yang bergeser).
+  // position:fixed ikut bergeser bila ada leluhur ber-transform/animasi (mis. animasi masuk halaman atau dialog):
+  // selisih posisi sebenarnya dengan yang diminta dikoreksi dulu, baru dijepit ke tepi layar.
   useLayoutEffect(() => {
     const el = pop.current;
     if (!pos || !el) return;
     el.style.transform = '';
     const r = el.getBoundingClientRect();
-    let dx = 0, dy = 0;
-    if (r.right > window.innerWidth - 12) dx = window.innerWidth - 12 - r.right;
-    if (r.left + dx < 12) dx = 12 - r.left;
-    if (r.bottom > window.innerHeight - 12) dy = -(r.height + pos.ah + 16);
-    if (r.top + dy < 12) dy = Math.max(12 - r.top, dy);
-    if (dx || dy) el.style.transform = `translate(${dx}px,${dy}px)`;
+    const ox = pos.left - r.left, oy = pos.top - r.top;
+    const vw = document.documentElement.clientWidth || window.innerWidth, vh = window.innerHeight;
+    let left = pos.left, top = pos.top;
+    if (left + r.width > vw - 8) left = vw - 8 - r.width;
+    if (left < 8) left = 8;
+    if (top + r.height > vh - 8) top = pos.above - r.height;
+    if (top < 8) top = 8;
+    const dx = ox + left - pos.left, dy = oy + top - pos.top;
+    if (dx || dy) el.style.transform = `translate(${Math.round(dx)}px,${Math.round(dy)}px)`;
+    el.style.visibility = '';
   }, [pos]);
   useEffect(() => {
     if (!pos) return undefined;
@@ -40,13 +46,14 @@ export function Tip({ text, label = 'Keterangan', class: cls = '' }) {
   if (!text) return null;
   const show = (e, byClick) => {
     const r = e.currentTarget.getBoundingClientRect();
-    const w = Math.min(320, window.innerWidth - 24);
-    const left = Math.max(12, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 12));
-    setPos({ left, w, top: r.bottom + 8, ah: r.height, byClick: !!byClick });
+    const vw = document.documentElement.clientWidth || window.innerWidth;
+    const w = Math.min(320, vw - 16);
+    const left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, vw - w - 8));
+    setPos({ left, w, top: r.bottom + 6, above: r.top - 6, byClick: !!byClick });
   };
   return html`<span class=${'tip inline-block align-middle ' + cls} ref=${ref}><button type="button" class="tip-btn inline-grid h-5 w-5 cursor-help place-items-center rounded-full border border-line-2 bg-paper text-[12px] font-semibold leading-none text-ink-3 hover:text-ink" aria-label=${label + ': ' + text} aria-expanded=${pos ? 'true' : 'false'}
     onClick=${(e) => { e.stopPropagation(); if (pos && pos.byClick) setPos(null); else show(e, true); }} onMouseEnter=${(e) => { if (!pos) show(e, false); }} onMouseLeave=${() => setPos((q) => (q && q.byClick ? q : null))}>i</button>
-    ${pos && html`<div role="tooltip" ref=${pop} style=${`position:fixed;left:${pos.left}px;top:${pos.top}px;width:${pos.w}px`} class="tip-pop z-[60] rounded-lg border border-line bg-paper p-3 text-left text-sm font-normal leading-snug text-ink-2 shadow-2">${text}</div>`}</span>`;
+    ${pos && html`<div role="tooltip" ref=${pop} style=${`position:fixed;left:${pos.left}px;top:${pos.top}px;width:${pos.w}px;visibility:hidden`} class="tip-pop z-[60] rounded-lg border border-line bg-paper p-3 text-left text-sm font-normal leading-snug text-ink-2 shadow-2">${text}</div>`}</span>`;
 }
 
 export function PageHead({ title, sub, tip, children }) {

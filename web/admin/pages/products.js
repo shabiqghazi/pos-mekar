@@ -177,7 +177,7 @@ function ProductEditor({ id, p, cats0 }) {
   return html`<div class="motion-safe:animate-page-in">
     <${PageHead} title=${id ? p.name : 'Tambah barang'} sub=${id ? p.code || '' : ''}>
       <${LinkButton} href="#/products" size="sm">← Kembali<//><//>
-    <fieldset disabled=${!editable} class="m-0 min-w-0 border-0 p-0">
+    <fieldset disabled=${!editable} class=${'m-0 min-w-0 border-0 p-0' + (TA ? ' pb-4' : '')}>
     <div class="grid items-start gap-4 xl:grid-cols-[1fr_340px]">
       <div class="grid gap-4">
         <${Card} title="Jenis barang">
@@ -237,7 +237,7 @@ function ProductEditor({ id, p, cats0 }) {
     </div>
     </fieldset>
     ${err && !TA && html`<div class="msg msg-err mt-4">${err}</div>`}
-    <div class=${'mt-4 flex items-center gap-2 ' + (TA ? 'sticky bottom-0 z-10 -mx-8 -mb-8 border-t border-line bg-paper px-8 py-3' : '')}>${editable && html`<${Button} variant="primary" id="save" class="min-w-[160px]" disabled=${busy} onClick=${save}>${busy ? 'Menyimpan…' : 'Simpan barang'}<//>`}<${LinkButton} href="#/products">Batal<//>${TA && err && html`<span class="ml-2 font-semibold text-danger">${err}</span>`}</div>
+    <div class=${'mt-4 flex items-center gap-2 ' + (TA ? 'sticky z-10 -mx-8 -mb-8 border-t border-line bg-canvas px-8 py-3' : '')} style=${TA ? 'bottom:-2rem' : null}>${editable && html`<${Button} variant="primary" id="save" class="min-w-[160px]" disabled=${busy} onClick=${save}>${busy ? 'Menyimpan…' : 'Simpan barang'}<//>`}<${LinkButton} href="#/products">Batal<//>${TA && err && html`<span class="ml-2 font-semibold text-danger">${err}</span>`}</div>
     ${dlg && dlg.t === 'cat' && html`<${CategoryDialog} onClose=${() => setDlg(null)} onDone=${(c) => { setCats(cats.concat([c])); set('category_id', String(c.id)); setDlg(null); }} />`}
     ${dlg && dlg.t === 'w' && html`<${PickUnitDialog} units=${units} onClose=${() => setDlg(null)} onPick=${addW} />`}
   </div>`;
