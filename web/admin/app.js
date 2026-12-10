@@ -18,6 +18,7 @@ import { SupplierReturnsPage } from './pages/supreturns.js';
 import { StockPage } from './pages/stock.js';
 import { SuppliersPage } from './pages/suppliers.js';
 import { CashPage } from './pages/cash.js';
+import { BooksPage } from './pages/books.js';
 import { ImportPage } from './pages/import.js';
 import { UsersPage, StationsPage, SettingsPage } from './pages/system.js';
 
@@ -27,16 +28,30 @@ installIcons();
 // Stok, Barang keluar, dan Buka bahan tetap bisa dibuka lewat tombol "Laporan" di halamannya (REPORT_TITLES).
 export const REPORTS = [
   ['sales', 'Ringkasan penjualan', 'Penjualan'], ['transactions', 'Daftar transaksi'], ['product-sales', 'Penjualan per barang'], ['analysis', 'Analisis penjualan'],
-  ['profit-loss', 'Laba', 'Keuangan'], ['cash-flow', 'Arus kas', null, 'finance.view'], ['vat', 'PPN'],
+  ['profit-loss', 'Laba kotor', 'Keuangan', '!finance.view'], ['income-statement', 'Laba rugi', 'Keuangan', 'finance.view'], ['equity-changes', 'Perubahan ekuitas', null, 'finance.view'],
+  ['balance-sheet', 'Neraca', null, 'finance.view'], ['trial-balance', 'Neraca saldo', null, 'finance.view'], ['cash-flow', 'Arus kas', null, 'finance.view'], ['vat', 'PPN'],
   ['receipts', 'Barang datang', 'Gudang & utang'], ['supplier-debts', 'Utang supplier'], ['customer-debts', 'Utang pembeli'], ['stock-idle', 'Stok tidak laku'],
 ];
 // Judul laporan yang tidak ada di menu (dibuka dari halaman lain).
-export const REPORT_TITLES = { stock: 'Stok', 'stock-out': 'Barang keluar', 'ingredient-openings': 'Buka bahan' };
+export const REPORT_TITLES = { 'profit-loss': 'Laba', stock: 'Stok', 'stock-out': 'Barang keluar', 'ingredient-openings': 'Buka bahan' };
 // Alamat lama -> alamat baru (bookmark/tautan lama tetap jalan).
 const REPORT_ALIAS = { 'gross-profit': ['profit-loss'], 'top-products': ['product-sales'], 'sales-by-cashier': ['analysis', 'cashier'], 'sales-by-hour': ['analysis', 'hour'],
   'sales-by-member': ['analysis', 'member'], 'sales-by-payment': ['analysis', 'payment'] };
-// Laporan yang boleh dilihat pengguna ini. Tanpa finance.view (Supervisi), "Laba" hanya sampai laba kotor dan Arus kas disembunyikan.
-export const visibleReports = () => REPORTS.filter((r) => !r[3] || can(r[3])).map((r) => r[0] === 'profit-loss' && !can('finance.view') ? ['profit-loss', 'Laba kotor', r[2]] : r);
+// Laporan yang boleh dilihat pengguna ini. r[3] = izin ('!izin' = hanya jika TIDAK punya izin itu).
+// Admin (finance.view): Laba rugi, Perubahan ekuitas, Neraca, Neraca saldo, Arus kas. Supervisi: Laba kotor saja.
+// Judul kelompok ditaruh di item pertama yang terlihat dalam kelompoknya.
+export const visibleReports = () => {
+  let g = null; let last = null;
+  const out = [];
+  for (const r of REPORTS) {
+    if (r[2]) g = r[2];
+    const p = r[3];
+    if (p && (p[0] === '!' ? can(p.slice(1)) : !can(p))) continue;
+    out.push([r[0], r[1], g !== last ? g : null]);
+    last = g;
+  }
+  return out;
+};
 export const reportTitle = (k) => (visibleReports().find((r) => r[0] === k) || [k, REPORT_TITLES[k] || k])[1];
 
 // C: komponen halaman (Preact); menerima args = sisa alamat setelah nama menu.
@@ -59,6 +74,8 @@ const NAV = [
   { key: 'openings', label: 'Buka bahan', icon: 'i-cup', ok: () => can('ingredient.open'), C: OpeningsPage },
   { key: 'stock', label: 'Stok', icon: 'i-layers', ok: () => can('product.view'), C: StockPage },
   { key: 'suppliers', label: 'Supplier', icon: 'i-wallet', ok: () => can('supplier.view'), C: SuppliersPage },
+  { grp: 'Pembukuan' },
+  { key: 'books', label: 'Keuangan', icon: 'i-book', ok: () => can('finance.manage'), C: BooksPage },
   { grp: 'Sistem' },
   { key: 'import', label: 'Impor Excel', icon: 'i-file', ok: () => can('import.run'), C: ImportPage },
   { key: 'users', label: 'Pengguna', icon: 'i-user', ok: () => can('user.manage'), C: UsersPage },

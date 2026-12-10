@@ -492,7 +492,7 @@ func CancelReceipt(ctx context.Context, tx *sql.Tx, receiptID int64, reason stri
 			return err
 		}
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE receipts SET status = 'cancelled', cancel_reason = ? WHERE id = ?`, reason, receiptID); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE receipts SET status = 'cancelled', cancel_reason = ?, cancelled_at = ? WHERE id = ?`, reason, now, receiptID); err != nil {
 		return err
 	}
 	return Audit(ctx, tx, userID, 0, "receipt.cancel", "receipts", receiptID, map[string]any{"number": number, "reason": reason})

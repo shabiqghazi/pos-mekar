@@ -1,7 +1,7 @@
 // Laporan (submenu Laporan, 03-layar-admin §9, SA 11). Versi Preact.
 import { useEffect, useState } from 'preact/hooks';
 import { html, Icon, TA, Tip, RowActions, toast, num, rupiah, Pager, Segmented, PageHead, PeriodNav, DownloadButtons, useLoad, useDebounced, Badge, SearchBox, Check } from '../ui.js';
-import { api, can, iso, takeGlobalQ } from '../lib.js';
+import { api, can, iso, takeGlobalQ, S } from '../lib.js';
 import { dateTime } from '../../shared/format.js';
 import { saleDialog } from './daily.js';
 import { REPORTS, reportTitle } from '../app.js';
@@ -21,6 +21,11 @@ const TEXT_SORT = { name: 1, category: 1, full_name: 1, last_visit: 1, number: 1
 const ANALYSIS = [['cashier', 'Per kasir'], ['hour', 'Per jam'], ['member', 'Per member'], ['payment', 'Per cara bayar']];
 const IDLE_DAYS = [['30', '30 hari'], ['60', '60 hari'], ['90', '90 hari'], ['180', '180 hari']];
 const saved = {};
+// Laporan yang dibuka per bulan (Neraca & Neraca saldo per tanggal = harian).
+const STMT_TITLE = { 'income-statement': 'Laporan Laba Rugi', 'equity-changes': 'Laporan Perubahan Ekuitas', 'balance-sheet': 'Neraca', 'trial-balance': 'Neraca Saldo' };
+// Catatan penting laporan keuangan (periode sebelum saldo awal, selisih sistem) tampil di atas.
+const TOP_NOTE = /saldo awal|^Perhatian/;
+const MONTHLY = { 'product-sales': 1, 'income-statement': 1, 'equity-changes': 1 };
 
 function fmt(v, kind) {
   if (v == null || v === '') return kind === 'money' || kind === 'int' ? '-' : '';
@@ -49,6 +54,27 @@ function Cell({ c, r }) {
 }
 
 const PER = 50;
+
+// Laporan keuangan (Laba rugi, Neraca, dst.): gaya MYOB/Accurate. Judul tebal, akun menjorok,
+// subtotal bergaris atas, total akhir bergaris ganda, angka minus dalam kurung.
+const acctVal = (v) => (v == null || v === '' ? '' : v === 0 ? '-' : v < 0 ? '(' + num(-v) + ')' : num(v));
+function StatementTable({ t, title, period }) {
+  const money = t.columns.filter((c) => c.kind === 'money');
+  const store = (S.info && S.info.store && S.info.store.name) || '';
+  return html`<div class="card max-w-[860px] p-5" id="stmt">
+    <div class="mb-4 border-b border-line pb-3 text-center"><div class="text-lg font-bold">${store}</div><div class="text-base font-bold uppercase tracking-wide">${title}</div><div class="text-sm text-ink-3">${period}</div></div>
+    <table class="w-full text-[15px]"><tbody>
+    ${(t.rows || []).map((r) => {
+      const s = r._s;
+      if (s === 's') return html`<tr><td colspan=${2 + money.length} class="h-3"></td></tr>`;
+      if (s === 'h') return html`<tr data-s="h"><td colspan=${2 + money.length} class="pb-1 pt-2 font-bold">${r.name}</td></tr>`;
+      const strong = s === 't' || s === 'g';
+      return html`<tr data-s=${s} class=${s === 'a' ? 'hover:bg-select/40' : ''}>
+        <td class="w-[90px] py-1 align-top tabular-nums text-ink-3">${r.code}</td>
+        <td class=${'py-1 ' + (strong ? 'font-bold' : 'pl-6')}>${r.name}</td>
+        ${money.map((c) => html`<td class=${'w-[180px] whitespace-nowrap py-1 text-right tabular-nums ' + (s === 'g' ? 'border-b-[3px] border-t border-double border-ink font-bold' : s === 't' ? 'border-t border-ink font-bold' : '')}>${acctVal(r[c.key])}</td>`)}</tr>`;
+    })}</tbody></table></div>`;
+}
 
 // ss = {map, sort, dir, onSort}: urutan dari server; selain itu urut di layar.
 function ReportTable({ t, ss, onPage }) {
@@ -141,7 +167,7 @@ const FILTER_KINDS = { stock: 1, 'stock-idle': 1, 'product-sales': 1, receipts: 
 
 function Report({ kind, head, headTitle }) {
   const title = headTitle || reportTitle(kind);
-  const [st, setSt] = useState(() => { const g = takeGlobalQ(); if (g && saved[kind]) saved[kind].q = g; return saved[kind] || { period: kind === 'product-sales' ? 'month' : 'day', date: iso(new Date()), from: '', to: '', q: '', category_id: '', supplier_id: '', by: 'product', days: '30', sort: DEFAULT_SORT[kind] || '', dir: 'desc', q: g || '' }; });
+  const [st, setSt] = useState(() => { const g = takeGlobalQ(); if (g && saved[kind]) saved[kind].q = g; return saved[kind] || { period: MONTHLY[kind] ? 'month' : 'day', date: iso(new Date()), from: '', to: '', q: '', category_id: '', supplier_id: '', by: 'product', days: '30', sort: DEFAULT_SORT[kind] || '', dir: 'desc', q: g || '' }; });
   saved[kind] = st;
   const set = (p) => setSt((s) => ({ ...s, ...p }));
   const P = new URLSearchParams();
@@ -169,29 +195,30 @@ function Report({ kind, head, headTitle }) {
   const ss = SERVER_SORT[kind] && { map: SERVER_SORT[kind], sort: st.sort, dir: st.dir, onSort };
   const fl = r && r.filters ? Object.entries(r.filters) : [];
   // Catatan cara hitung -> tooltip di judul; yang memuat angka nyata, peringatan, dan koreksi harga beli tetap tampil.
-  const keep = (n) => /Rp\d|^\d|Ditampilkan|^Hanya informasi|^Angka bisa berubah/.test(n);
+  const keep = (n) => /Rp\d|^\d|Ditampilkan|^Hanya informasi|^Angka bisa berubah|saldo awal|^Perhatian/.test(n);
   const keepNotes = r ? (r.notes || []).filter(keep) : [];
   const tipNotes = r ? (r.notes || []).filter((n) => !keep(n)) : [];
   if (SNAPSHOT[kind]) { const i = tipNotes.findIndex((n) => /^Posisi saat ini/.test(n)); if (i >= 0) tipNotes.splice(i, 1); } // sudah tampil di lencana
   if (kind === 'product-sales') tipNotes.push('Untuk melihat barang terlaris, urutkan kolom Terjual dari terbesar.');
   const noteTip = tipNotes.join(' ');
   return html`<div class="motion-safe:animate-page-in">
-    <${PageHead} tip=${noteTip} title=${(kind === 'product-sales' || headTitle ? '' : 'Laporan ') + title}><${DownloadButtons} kind=${kind} query=${q} rows=${r && r.tables && r.tables[0] ? (r.tables[0].total_rows || (r.tables[0].rows || []).length) : 0} /><//>
+    <${PageHead} tip=${noteTip} title=${STMT_TITLE[kind] || (kind === 'product-sales' || headTitle ? '' : 'Laporan ') + title}><${DownloadButtons} kind=${kind} query=${q} rows=${r && r.tables && r.tables[0] ? (r.tables[0].total_rows || (r.tables[0].rows || []).length) : 0} /><//>
     ${head}
     ${SNAPSHOT[kind] ? html`<div class="mb-4 flex items-center gap-2" id="pn"><${Badge} kind="ok">PER HARI INI<//><span class="text-sm text-ink-3">Posisi saat ini, tanpa pilihan periode.</span></div>`
       : html`<${PeriodNav} value=${st} onChange=${setSt} range />`}
     ${FILTER_KINDS[kind] && html`<${Filters} kind=${kind} st=${st} set=${set} />`}
     <div id="rep" class=${res.busy ? 'opacity-60 transition-opacity duration-fast' : 'transition-opacity duration-fast'}>
-      ${res.err && html`<div class="msg msg-err">${res.err}</div>`}
+      ${res.err && html`<div class="msg msg-err">${res.err}${/saldo awal/i.test(res.err) && can('finance.manage') ? html` <a class="font-semibold underline" href="#/books">Buka Keuangan › Saldo awal</a>` : ''}</div>`}
       ${!r && !res.err && html`<div class="text-ink-3">Memuat…</div>`}
       ${r && html`<div class="mb-2 text-sm text-ink-3">${r.period || ''} · dibuat ${dateTime(r.generated)}${fl.length > 0 && ' · ' + fl.map(([k, v]) => k + ': ' + v).join('; ')}</div>
+        ${keepNotes.filter((n) => TOP_NOTE.test(n)).map((n) => html`<div class="msg msg-warn mb-4" data-note>${n}</div>`)}
         ${(r.cards || []).length > 0 && html`<div class="mb-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">${r.cards.map((c) => TA ? html`<${StatCard} c=${c} />` : html`<div class="card p-4">
           <div class="text-sm font-semibold text-ink-3">${c.label}</div>
           <div class="mt-1 text-[26px] font-bold leading-tight tabular-nums">${fmt(c.value, c.kind === 'text' ? 'text' : c.kind)}</div>
           ${c.note && html`<div class="mt-1 text-xs text-ink-3">${c.note}</div>`}</div>`)}</div>`}
         ${(r.charts || []).map((c) => html`<div class="mb-4"><${BarChart} c=${c} /></div>`)}
-        <div class="grid gap-4">${(r.tables || []).map((t, i) => html`<${ReportTable} t=${t} ss=${i === 0 ? ss : null} onPage=${(k, n) => setPages((p) => ({ ...p, [k]: n }))} key=${i + (t.title || '')} />`)}</div>
-        ${keepNotes.map((n) => html`<div class="mt-2 text-sm text-ink-3">${n}</div>`)}`}
+        <div class="grid gap-4">${(r.tables || []).map((t, i) => t.style === 'statement' ? html`<${StatementTable} t=${t} title=${STMT_TITLE[kind] || title} period=${r.period} key=${i} />` : html`<${ReportTable} t=${t} ss=${i === 0 ? ss : null} onPage=${(k, n) => setPages((p) => ({ ...p, [k]: n }))} key=${i + (t.title || '')} />`)}</div>
+        ${keepNotes.filter((n) => !TOP_NOTE.test(n)).map((n) => html`<div class="mt-2 text-sm text-ink-3">${n}</div>`)}`}
     </div></div>`;
 }
 

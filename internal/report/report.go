@@ -40,6 +40,7 @@ type Card struct {
 // Table adalah satu tabel rincian. Total boleh nil.
 type Table struct {
 	Key       string           `json:"key,omitempty"`
+	Style     string           `json:"style,omitempty"` // "statement": laporan keuangan (baris berkolom _s)
 	TotalRows int              `json:"total_rows"`
 	Page      int              `json:"page,omitempty"`
 	PerPage   int              `json:"per_page,omitempty"`
@@ -90,6 +91,10 @@ var Kinds = []struct {
 	{"transactions", "Daftar Transaksi", false},
 	{"gross-profit", "Laba Kotor", false},
 	{"profit-loss", "Laba", false},
+	{"income-statement", "Laba Rugi", false},
+	{"equity-changes", "Perubahan Ekuitas", false},
+	{"balance-sheet", "Neraca", false},
+	{"trial-balance", "Neraca Saldo", false},
 	{"cash-flow", "Arus Kas", false},
 	{"vat", "PPN", false},
 	{"stock", "Stok", true},
@@ -211,6 +216,9 @@ func Build(ctx context.Context, db *sql.DB, kind string, opt Options) (*Report, 
 		}
 	}
 	rep := &Report{Kind: kind, Title: "Laporan " + title, Generated: now.Format(domain.TimeFormat)}
+	if kind == "balance-sheet" || kind == "trial-balance" {
+		rep.Title = title
+	}
 	var st struct{ name string }
 	_ = db.QueryRowContext(ctx, `SELECT value FROM settings WHERE key = 'store_name'`).Scan(&st.name)
 	rep.Store = st.name
@@ -246,6 +254,14 @@ func Build(ctx context.Context, db *sql.DB, kind string, opt Options) (*Report, 
 		err = b.profitLoss()
 	case "cash-flow":
 		err = b.cashFlow()
+	case "income-statement":
+		err = b.incomeStatement()
+	case "equity-changes":
+		err = b.equityChanges()
+	case "balance-sheet":
+		err = b.balanceSheet()
+	case "trial-balance":
+		err = b.trialBalance()
 	case "stock":
 		err = b.stock()
 	case "stock-idle":
@@ -301,6 +317,8 @@ func (r *Report) FileName(ext string) string {
 		suffix = r.From + "-sd-" + r.To
 	case "week":
 		suffix = r.From + "-sd-" + r.To
+	case "date":
+		suffix = r.To
 	default:
 		suffix = r.From
 	}
@@ -324,6 +342,21 @@ func FormatValue(v any, kind string) string {
 		return strings.Replace(strconv.FormatFloat(f, 'f', 1, 64), ".", ",", 1) + "%"
 	}
 	return fmt.Sprint(valueOrEmpty(v))
+}
+
+// AcctValue menulis angka gaya laporan keuangan: minus dalam kurung, nol sebagai "-".
+func AcctValue(v any) string {
+	n, ok := toInt(v)
+	if !ok {
+		return fmt.Sprint(valueOrEmpty(v))
+	}
+	if n == 0 {
+		return "-"
+	}
+	if n < 0 {
+		return "(" + Thousands(-n) + ")"
+	}
+	return Thousands(n)
 }
 
 func valueOrEmpty(v any) any {
@@ -420,6 +453,10 @@ func (r *Report) Paginate(pages map[string]int, per int) {
 		t := &r.Tables[i]
 		t.Key = tableKey(r.Kind, i, t.Title)
 		t.TotalRows = len(t.Rows)
+		if t.Style == Statement { // laporan keuangan: satu halaman utuh
+			t.PerPage, t.Page = len(t.Rows)+1, 1
+			continue
+		}
 		t.PerPage = per
 		pg := pages[t.Key]
 		if pg < 1 {

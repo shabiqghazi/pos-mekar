@@ -4,7 +4,13 @@ package report
 
 // FinanceKind: laporan yang hanya boleh dilihat pemegang izin finance.view (Admin/pemilik).
 // Laba (profit-loss) boleh dilihat pemegang report.view, tetapi tanpa finance.view hanya bagian laba kotor.
-func FinanceKind(kind string) bool { return kind == "cash-flow" }
+func FinanceKind(kind string) bool {
+	switch kind {
+	case "cash-flow", "income-statement", "equity-changes", "balance-sheet", "trial-balance":
+		return true
+	}
+	return false
+}
 
 // bsum menjalankan query (k, v) dan mengembalikan nilai per kunci periode.
 func (b *builder) bsum(query string, args ...any) (map[string]int64, error) {

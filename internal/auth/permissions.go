@@ -12,7 +12,7 @@ var rolePerms = map[string][]string{
 		"stock.receive", "stock.out", "stock.supplier_return", "stock.opname", "debt.view", "shift.view",
 		"shift.force_close", "audit.view", "report.view", "import.run", "user.manage", "station.manage", "settings.manage",
 		"ingredient.open", "ingredient.cancel", "coin.count",
-		"pos.cash", "cash.manage", "finance.view",
+		"pos.cash", "cash.manage", "finance.view", "finance.manage",
 	},
 	// P7: Admin & Supervisi boleh memakai aplikasi kasir (asumsi SA). Cabut "pos.*" di sini jika klien menolak.
 	"supervisi": {

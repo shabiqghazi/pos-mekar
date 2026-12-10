@@ -27,6 +27,11 @@ func (r *Report) XLSX() ([]byte, error) {
 	stNum, _ := f.NewStyle(&excelize.Style{CustomNumFmt: &numFmt})
 	stNumBold, _ := f.NewStyle(&excelize.Style{CustomNumFmt: &numFmt, Font: &excelize.Font{Bold: true}})
 	stPct, _ := f.NewStyle(&excelize.Style{CustomNumFmt: &pctFmt})
+	// Laporan keuangan (gaya MYOB/Accurate): angka minus dalam kurung, nol sebagai "-".
+	acctFmt := "#,##0;(#,##0);\"-\""
+	stAcct, _ := f.NewStyle(&excelize.Style{CustomNumFmt: &acctFmt})
+	stAcctBold, _ := f.NewStyle(&excelize.Style{CustomNumFmt: &acctFmt, Font: &excelize.Font{Bold: true}, Border: []excelize.Border{{Type: "top", Color: "000000", Style: 1}}})
+	acct := false
 	stPctBold, _ := f.NewStyle(&excelize.Style{CustomNumFmt: &pctFmt, Font: &excelize.Font{Bold: true}})
 
 	widths := map[int]int{}
@@ -42,7 +47,11 @@ func (r *Report) XLSX() ([]byte, error) {
 		case Money, Int:
 			if n, ok := toInt(v); ok {
 				_ = f.SetCellValue(sheet, c, n)
-				if bold {
+				if acct && bold {
+					_ = f.SetCellStyle(sheet, c, c, stAcctBold)
+				} else if acct {
+					_ = f.SetCellStyle(sheet, c, c, stAcct)
+				} else if bold {
 					_ = f.SetCellStyle(sheet, c, c, stNumBold)
 				} else {
 					_ = f.SetCellStyle(sheet, c, c, stNum)
@@ -106,12 +115,20 @@ func (r *Report) XLSX() ([]byte, error) {
 			_ = f.SetPanes(sheet, &excelize.Panes{Freeze: true, YSplit: row, TopLeftCell: cell(1, row+1), ActivePane: "bottomLeft"})
 		}
 		row++
+		acct = t.Style == Statement
 		for _, rr := range t.Rows {
+			st := str(rr["_s"])
+			bold := st == RowHead || st == RowSub || st == RowGrand
 			for ci, c := range t.Columns {
-				setVal(ci+1, row, rr[c.Key], c.Kind, false)
+				v := rr[c.Key]
+				if st == RowAcct && c.Key == "name" && t.Style == Statement {
+					v = "    " + str(v)
+				}
+				setVal(ci+1, row, v, c.Kind, bold)
 			}
 			row++
 		}
+		acct = false
 		if t.Total != nil {
 			for ci, c := range t.Columns {
 				if v, ok := t.Total[c.Key]; ok {
@@ -312,7 +329,9 @@ func (r *Report) PDF() ([]byte, error) {
 				}
 				v, ok := rr[c.Key]
 				s := ""
-				if ok {
+				if ok && t.Style == Statement && c.Kind == Money {
+					s = AcctValue(v)
+				} else if ok {
 					s = clean(FormatValue(v, c.Kind))
 				}
 				pdf.CellFormat(widths[i], 5, fit(pdf, s, widths[i]), border, 0, align, false, 0, "")
@@ -320,7 +339,28 @@ func (r *Report) PDF() ([]byte, error) {
 			pdf.Ln(-1)
 		}
 		for _, rr := range t.Rows {
-			line(rr, false)
+			switch st := str(rr["_s"]); {
+			case st == RowSub || st == RowGrand:
+				line(rr, true)
+			case st == RowHead:
+				pdf.SetFont("Helvetica", "B", 8)
+				if pdf.GetY()+5 > pageH-14 {
+					pdf.AddPage()
+					header()
+				}
+				pdf.CellFormat(0, 5, clean(str(rr["name"])), "", 1, "L", false, 0, "")
+			case st == RowSpace:
+				pdf.Ln(2)
+			case st == RowAcct && t.Style == Statement:
+				a := map[string]any{}
+				for k, v := range rr {
+					a[k] = v
+				}
+				a["name"] = "    " + str(rr["name"])
+				line(a, false)
+			default:
+				line(rr, false)
+			}
 		}
 		if len(t.Rows) == 0 {
 			pdf.SetFont("Helvetica", "I", 8)

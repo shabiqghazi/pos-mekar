@@ -140,6 +140,9 @@ func CreateCashTxn(ctx context.Context, tx *sql.Tx, in CashTxnInput) (*CashTxnRe
 	if err != nil {
 		return nil, err
 	}
+	if err := CheckOpenDate(ctx, tx, in.Date); err != nil {
+		return nil, err
+	}
 	app := in.App
 	if app == "" {
 		app = "admin"

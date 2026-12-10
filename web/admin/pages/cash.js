@@ -275,7 +275,7 @@ export function CashPage({ args = [] }) {
   const record = (r) => setDlg({ dir: 'out', preset: { category_id: r.category_id, amount: r.amount || null, source: r.source, note: r.name, recurring_id: r.id } });
   return html`<div class="motion-safe:animate-page-in">
     <${PageHead} title="Kas & Pengeluaran" tip="Buku kas toko: semua uang keluar dan masuk di luar penjualan dan pembelian barang, misalnya listrik, gaji, plastik, setoran modal, dan prive.">
-      ${can('finance.view') && html`<${LinkButton} href="#/reports/profit-loss">Laba<//><${LinkButton} href="#/reports/cash-flow">Arus kas<//>`}
+      ${can('finance.view') && html`<${LinkButton} href="#/reports/income-statement">Laba rugi<//><${LinkButton} href="#/reports/cash-flow">Arus kas<//>`}
       <${Button} id="addin" onClick=${() => setDlg({ dir: 'in' })}>+ Kas masuk<//>
       <${Button} variant="primary" id="addout" onClick=${() => setDlg({ dir: 'out' })}>+ Kas keluar<//><//>
     <div class="mb-4" id="tabs"><${Segmented} items=${[['book', 'Buku kas'], ['recurring', 'Biaya rutin'], ['categories', 'Kategori']]} value=${tab}

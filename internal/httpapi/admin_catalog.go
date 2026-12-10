@@ -53,6 +53,7 @@ func (s *Server) adminRoutes(r chi.Router) {
 	s.adminSystemRoutes(r)
 	s.adminReportRoutes(r)
 	s.adminCashRoutes(r)
+	s.adminBooksRoutes(r)
 }
 
 func (s *Server) adminLookup(w http.ResponseWriter, r *http.Request) {
